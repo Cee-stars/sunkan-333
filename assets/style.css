@@ -833,13 +833,16 @@ button, input, select, textarea {
   display: none;
 }
 
+/* **読めない大きさにしない。** 答え合わせのときに読むものなので、
+   淡くしすぎると「文字として見えない」と言われた（実際そうだった）。
+   本文より小さいが、薄すぎない所に置く。 */
 .row.is-revealed .note {
   display: block;
-  margin-block-start: 0.25em;
-  font-size: max(0.6875rem, calc(var(--row-font) * 0.76));
-  line-height: 1.5;
+  margin-block-start: 0.35em;
+  font-size: max(0.8125rem, calc(var(--row-font) * 0.86));
+  line-height: 1.65;
   font-weight: 400;
-  color: var(--text-faint);
+  color: var(--text-muted);
 }
 
 .note::before {
@@ -2751,6 +2754,21 @@ legend.field-label {
 
 /* その文の音が端末にしまってある印。**🔈 は絵文字なので color では染まらない。**
    小さな点を 1 つ添えるだけにする（催促に見せたくないので、無い行には何も足さない）。 */
+/* 🗑 はほかの道具より**小さく、少し離して**置く。
+   リスニングの行は高いので指が通る道に入りやすく、ほかと同じ大きさだと
+   間違って押してしまう（押すと確かめは出るが、驚かせる）。
+   **幅によらず効かせる**（間違って押すのは広い画面でも同じ）。 */
+.listen-row .row-delete {
+  width: 26px;
+  min-width: 26px;
+  margin-inline-start: 10px;
+  font-size: 0.8125rem;
+  opacity: 0.5;
+}
+
+.listen-row .row-delete:hover,
+.listen-row .row-delete:focus-visible { opacity: 1; }
+
 /* 瞬間英作文の 🔈 にも同じ印を付ける（しまってある音がある行） */
 .row-speak.has-audio::after {
   content: "";
@@ -2929,4 +2947,5 @@ legend.field-label {
      ここを `.is-current` のままにすると、押した直後に「ぜんぶ隠す」を
      されたときだけ 3 つぶんが 1 段目に戻ってきて、英文に重なる。 */
   .listen-row:not(.is-revealed) :is(.row-edit, .row-delete) { display: none; }
+
 }
