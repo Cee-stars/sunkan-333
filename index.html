@@ -11,7 +11,7 @@
 <!-- この index.html の版。assets/app.js の APP_VERSION と同じ文字列にする。
      ここに持たせないと、index.html だけが古いまま（本体は新しい）という
      半端な状態を見抜けない。実際それで「版は新しいのに画面が変わらない」が起きた。 -->
-<meta name="sunkan-build" content="build 74 (2026-12-09)">
+<meta name="sunkan-build" content="build 75 (2026-12-13)">
 <meta name="description" content="瞬間英作文・場面・リスニングの 3 つ。PDF から出題が作れて、忘却曲線で出し直します。">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
@@ -21,7 +21,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="assets/icon-16.png">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
-<link rel="stylesheet" href="assets/style.css?v=74">
+<link rel="stylesheet" href="assets/style.css?v=75">
 <title>Instant English</title>
 <script>
 // モード（瞬間英作文 / 場面 / リスニング）は描画より先に決める。
@@ -64,6 +64,15 @@
       <button type="button" class="mode-tab" id="tab-listen" role="tab"
         aria-selected="false" aria-controls="listen-view" tabindex="-1">リスニング</button>
     </div>
+
+    <!-- ☰ と ⚙ は**どのモードでも同じ場所**に置く。
+         瞬間英作文の操作列に入れていたころは、リスニング・場面・文法予測から
+         設定（同期・声・書き出し）にたどり着く道が無かった。
+         タブと同じ帯に置けば、モードを変えても動かない。 -->
+    <div class="header-tools">
+      <button type="button" id="btn-menu" class="btn btn--icon" aria-label="メニュー" aria-haspopup="dialog">☰</button>
+      <button type="button" id="btn-settings" class="btn btn--icon" aria-label="設定" aria-haspopup="dialog">⚙</button>
+    </div>
   </div>
 
   <div class="header-row header-row--main" data-mode-view="drill">
@@ -101,9 +110,6 @@
     <button type="button" id="btn-shuffle" class="btn btn--ghost" aria-label="順番をシャッフル">
       <span aria-hidden="true">⇅</span><span class="btn-label">シャッフル</span>
     </button>
-
-    <button type="button" id="btn-menu" class="btn btn--icon" aria-label="メニュー" aria-haspopup="dialog">☰</button>
-    <button type="button" id="btn-settings" class="btn btn--icon" aria-label="設定" aria-haspopup="dialog">⚙</button>
   </div>
 
   <!-- ===== 場面の操作列（「〜な時に」で絞る → 隠す/表示 → 検索） ===== -->
@@ -1789,23 +1795,23 @@ export default {
   </form>
 </dialog>
 
-<script src="assets/speech.js?v=74"></script>
-<script src="assets/data.js?v=74"></script>
-<script src="assets/app.js?v=74"></script>
+<script src="assets/speech.js?v=75"></script>
+<script src="assets/data.js?v=75"></script>
+<script src="assets/app.js?v=75"></script>
 <!-- タブでのモード切り替えだけを持つ（もとは paraphrase.js の中にあった） -->
-<script src="assets/mode.js?v=74"></script>
+<script src="assets/mode.js?v=75"></script>
 <!-- 場面の本体。ファイル名は phrase.js のまま（保存先の名前も変えない。データ保護） -->
-<script src="assets/phrase.js?v=74"></script>
-<script src="assets/gram.js?v=74"></script>
-<script src="assets/listen.js?v=74"></script>
+<script src="assets/phrase.js?v=75"></script>
+<script src="assets/gram.js?v=75"></script>
+<script src="assets/listen.js?v=75"></script>
 
-<script src="assets/media.js?v=74"></script>
-<script src="assets/audio.js?v=74"></script>
-<script src="assets/srs.js?v=74"></script>
-<script src="assets/import.js?v=74"></script>
-<script src="assets/inbox.js?v=74"></script>
-<script src="assets/sync.js?v=74"></script>
-<script src="assets/update.js?v=74"></script>
+<script src="assets/media.js?v=75"></script>
+<script src="assets/audio.js?v=75"></script>
+<script src="assets/srs.js?v=75"></script>
+<script src="assets/import.js?v=75"></script>
+<script src="assets/inbox.js?v=75"></script>
+<script src="assets/sync.js?v=75"></script>
+<script src="assets/update.js?v=75"></script>
 <script>
 if ('serviceWorker' in navigator) {
   // 起動時点で既に worker に制御されていたか。

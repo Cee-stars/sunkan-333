@@ -1672,6 +1672,15 @@ legend.field-label {
 
 .mode-tabs::-webkit-scrollbar { display: none; }
 
+/* ☰ と ⚙。タブと同じ帯の右端に置き、**どのモードでも同じ場所**にする。
+   縮まない（flex: 0 0 auto）— 狭いときに縮むのはタブのほう（タブは横に滑る）。 */
+.header-tools {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+
 .mode-tab {
   -webkit-appearance: none;
   appearance: none;

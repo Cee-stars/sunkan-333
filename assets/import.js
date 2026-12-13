@@ -742,6 +742,8 @@
   }
 
   function savePhrases() {
+    // リスニングと同じ。待っている下読みに、押したときの知らせを消させない
+    if (phPreviewTimer) { window.clearTimeout(phPreviewTimer); phPreviewTimer = null; }
     var api = phraseAPI();
     if (!api) {
       if (elPhPreview) elPhPreview.textContent = '場面の画面が読み込めていません。';
@@ -1188,6 +1190,10 @@
   }
 
   function saveListen() {
+    // 待っている下読みを先に取り消す。
+    // 下読みは打ってから 150 ms 後に出るので、**貼ってすぐ押すと**
+    // 「名前を入れてください」が直後に上書きされ、押しても何も起きないように見える。
+    if (lsPreviewTimer) { window.clearTimeout(lsPreviewTimer); lsPreviewTimer = null; }
     var api = listenAPI();
     if (!api) {
       if (elLsPreview) elLsPreview.textContent = 'リスニングの画面が読み込めていません。';

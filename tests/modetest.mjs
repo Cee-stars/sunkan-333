@@ -117,6 +117,28 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
      known.indexOf('keep-1') >= 0 && known.indexOf('keep-2') >= 0,
      known ? '見つからない' : 'backupText が空');
 
+  /* ☰ と ⚙ は**どのモードでも**押せること。
+     build 74 までは瞬間英作文の操作列の中にあり、リスニング・場面・文法予測からは
+     設定（同期・声・書き出し）にたどり着く道が無かった。 */
+  for (const [tab, name] of [['#tab-drill', '瞬間英作文'], ['#tab-phrase', '場面'],
+                             ['#tab-gram', '文法予測'], ['#tab-listen', 'リスニング']]) {
+    await p.click(tab);
+    await p.waitForTimeout(200);
+    ok(name + ' で ⚙ が見える', await p.locator('#btn-settings').isVisible());
+    ok(name + ' で ☰ が見える', await p.locator('#btn-menu').isVisible());
+    await p.click('#btn-settings');
+    await p.waitForTimeout(250);
+    const open = await p.evaluate(() => {
+      const d = document.querySelector('dialog[open]');
+      return d ? d.id : '';
+    });
+    ok(name + ' から設定が開く', open === 'settings-dialog', open);
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(200);
+  }
+  await p.click('#tab-drill');
+  await p.waitForTimeout(200);
+
   ok('最後までエラーなし', errs.length === 0, errs.join(' / '));
   await p.screenshot({ path: '/tmp/claude-0/-home-user-sunkan-333/d66a3ed4-89ad-527a-b1fe-8ea58c430df8/scratchpad/mode-' + width + '.png' });
   await ctx.close();
