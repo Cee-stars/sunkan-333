@@ -596,6 +596,26 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   ok('消したあとは未分類に 3 件そろう', rows.length === 3, JSON.stringify(rows));
   ok('消したあとの未分類の件数も合う', (await countOf(/未分類/)) === 3, String(await countOf(/未分類/)));
 
+  /* 取り込みの知らせが、**打っている途中の下読みに消されない**こと。
+     下読みは 150 ms 待ってから出るので、貼ってすぐ押すと
+     「名前を入れてください」が上書きされ、押しても何も起きないように見えていた。 */
+  if (await page.$('#btn-listen-import')) {
+    const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('sunkan:listen:items') || '[]').length);
+    await page.click('#btn-listen-import');
+    await page.waitForTimeout(300);
+    await page.selectOption('#listen-import-target', '__new__');
+    await page.fill('#listen-import-name', '');
+    await page.fill('#listen-import-text', 'EN: I see.\nJA: なるほど\n');
+    await page.click('#btn-listen-import-save');     // 下読みを待たずに押す
+    await page.waitForTimeout(600);                  // 下読みが出るころまで待つ
+    const msg = await page.$eval('#listen-import-preview', e => e.textContent.trim());
+    ok('名前なしで押すと理由が出たままになる', /名前を入れてください/.test(msg), msg);
+    ok('名前なしのときは 1 件も入らない',
+      (await page.evaluate(() => JSON.parse(localStorage.getItem('sunkan:listen:items') || '[]').length)) === kept);
+    await page.click('#btn-listen-import-cancel');
+    await page.waitForTimeout(250);
+  }
+
   ok('JS のエラーが出ていない', errs.length === 0, errs.join(' / '));
   await ctx.close();
 }
