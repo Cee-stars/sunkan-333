@@ -160,6 +160,26 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   await p.waitForTimeout(500);
   ok('検索を消すと縞も戻る', (await stripes()) === '010101', await stripes());
 
+  /* 収録セット「GrammarSchool」が入っていて、3 つの帯に分かれて出る */
+  const gsValue = await p.$$eval('#deck-select option', els => {
+    const hit = els.filter(e => /GrammarSchool/.test(e.textContent))
+      .filter(e => e.value !== '')[0];
+    return hit ? hit.value : '';
+  });
+  ok('収録セットに GrammarSchool がある', !!gsValue, gsValue);
+  if (gsValue) {
+    await p.selectOption('#deck-select', gsValue);
+    await p.waitForTimeout(600);
+    ok('15 文ある', (await p.$$eval('#rows .row', e => e.length)) === 15,
+      String(await p.$$eval('#rows .row', e => e.length)));
+    const gh = await heads();
+    ok('帯は 3 つ', gh.length === 3, JSON.stringify(gh));
+    ok('見出しは 混合仮定法 / I wish / as if / like',
+      gh.map(x => x.title).join('|') === '混合仮定法|I wish|as if / like',
+      JSON.stringify(gh.map(x => x.title)));
+    ok('どの帯も 5 文', gh.every(x => x.count === '5 文'), JSON.stringify(gh.map(x => x.count)));
+  }
+
   ok('最後までエラーなし', errs.length === 0, errs.join(' / '));
   await ctx.close();
 }
