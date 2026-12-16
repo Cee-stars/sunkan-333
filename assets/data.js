@@ -1,5 +1,6 @@
 /* 瞬間英作文 — 内蔵の例文データ
-   日本語を見た瞬間に英語を声に出す練習用。1セット60文、全6セット（360文）。
+   日本語を見た瞬間に英語を声に出す練習用。①〜⑥は 1 セット 60 文（360 文）。
+   そのあとに構文別のセットを足していく（⑦ GrammarSchool 15 文）。
    文法パターンごとに、肯定 → 否定 → 疑問、やさしい順に並べてある。
    形式は CONTRACT.md の { ja, en, note } に従う。note は迷いやすい所だけ。 */
 
@@ -444,6 +445,34 @@ window.SUNKAN_DECKS = [
       { ja: '彼女がそう言ったのを覚えています。', en: 'I remember that she said so.', note: '' },
       { ja: '遅れるかもしれないけど、必ず行きます。', en: "I might be late, but I'll definitely be there.", note: '' },
       { ja: '忙しかったけれど楽しかった。', en: 'I was busy, but I had fun.', note: '' }
+    ]
+  },
+
+  /* --- ⑦ GrammarSchool（仮定法・I wish・as if / like 15）---
+     メモの先頭「構文名（意味）：」が画面の見出しになる（CONTRACT の「構文の見出し」）。
+     同じ構文が続けて 2 文以上あるので、3 つの帯に分かれて出る。 */
+  {
+    id: 'grammar-school',
+    name: 'GrammarSchool',
+    description: '混合仮定法／I wish／as if・like（日常で使う 15 文）',
+    items: [
+      { ja: 'もっと早く寝ていたら、今こんなに眠くないのに。', en: "If I'd gone to bed earlier, I wouldn't be so sleepy now.", note: '混合仮定法（あの時〜していたら、今〜なのに）：If + 過去完了 → would + 原形。会話でよく使う' },
+      { ja: 'あんなにお菓子を食べていなかったら、今夕飯でお腹が空いているのに。', en: "If I hadn't eaten so many snacks, I'd be hungry for dinner now.", note: '混合仮定法（あの時〜していたら、今〜なのに）：前半は過去の話、後半は今の話' },
+      { ja: '傘を持ってきていたら、今濡れていないのに。', en: "If I'd brought an umbrella, I wouldn't be wet now.", note: "混合仮定法（あの時〜していたら、今〜なのに）：前半の I'd は I had、後半の I'd は I would。会話でよく使う" },
+      { ja: 'あの靴を買っていなかったら、今もっとお金があるのに。', en: "If I hadn't bought those shoes, I'd have more money now.", note: "混合仮定法（あの時〜していたら、今〜なのに）：I'd have more money は「今持っている」（have は原形）" },
+      { ja: '昨日の夜スマホを充電していたら、今電池が切れていないのに。', en: "If I'd charged my phone last night, it wouldn't be dead now.", note: '混合仮定法（あの時〜していたら、今〜なのに）：dead＝電池が切れている' },
+
+      { ja: 'もっと寝る時間があればいいのに。', en: 'I wish I had more time to sleep.', note: 'I wish（〜ならいいのに／〜しておけばよかった）：I wish + 過去形＝今〜ならいいのに' },
+      { ja: '今日がこんなに寒くなければいいのに。', en: "I wish it weren't so cold today.", note: "I wish（〜ならいいのに／〜しておけばよかった）：be動詞は was ではなく weren't が本来の形" },
+      { ja: '明日休みが取れたらいいのに。', en: 'I wish I could take a day off tomorrow.', note: 'I wish（〜ならいいのに／〜しておけばよかった）：I wish I could V＝〜できたらいいのに。会話でよく使う' },
+      { ja: 'もっと早く家を出ておけばよかった。', en: "I wish I'd left home earlier.", note: 'I wish（〜ならいいのに／〜しておけばよかった）：I wish + 過去完了＝あの時〜しておけばよかった。会話でよく使う' },
+      { ja: 'あんなこと言わなければよかった。', en: "I wish I hadn't said that.", note: "I wish（〜ならいいのに／〜しておけばよかった）：hadn't + 過去分詞＝〜しなければよかった" },
+
+      { ja: '昨日の夜寝てないみたいだね。', en: "You look like you didn't sleep last night.", note: 'as if / like（まるで〜のように／〜みたいだね）：look like + 文＝〜みたいだね。見た目で言うとき。会話でよく使う' },
+      { ja: '雨が降りそうだね。', en: "It looks like it's going to rain.", note: 'as if / like（まるで〜のように／〜みたいだね）：It looks like 〜＝〜しそうだね。会話でよく使う' },
+      { ja: '彼はまるで何でも知っているかのように話す。', en: 'He talks as if he knew everything.', note: 'as if / like（まるで〜のように／〜みたいだね）：as if + 過去形＝実際はそうでないのに' },
+      { ja: '前にここに来たことがあるような気がする。', en: "I feel like I've been here before.", note: 'as if / like（まるで〜のように／〜みたいだね）：I feel like + 文＝〜な気がする' },
+      { ja: '彼女はまるで何もなかったかのように振る舞った。', en: 'She acted as if nothing had happened.', note: 'as if / like（まるで〜のように／〜みたいだね）：as if + 過去完了＝その時より前のこと' }
     ]
   }
 
