@@ -34,6 +34,7 @@ jobs:
           node --check assets/audio.js
           node --check assets/srs.js
           node --check assets/listen.js
+          node --check assets/listendata.js
           node --check assets/import.js
           node --check assets/inbox.js
           node --check assets/speech.js

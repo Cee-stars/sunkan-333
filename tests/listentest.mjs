@@ -102,9 +102,23 @@ const INIT = () => {
   };
 };
 
+/* 収録（assets/listendata.js）は、このテストでは入れない。
+   入れてしまうと「まっさらな端末に 1 件足したら 1 件」のような数の
+   確かめが合わなくなる。収録そのものは tests/listenseedtest.mjs で見ている。
+   listendata.js の代入を黙って捨てて、いつも空の配列を返すようにする
+   （収録に文を足しても、このテストを直さなくて済むように）。 */
+const NO_SEED = () => {
+  Object.defineProperty(window, 'SUNKAN_LISTEN_SEED', {
+    get: function () { return []; },
+    set: function () {},
+    configurable: false
+  });
+};
+
 for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   console.log(`\n=== ${label} ===`);
   const ctx = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block' });
+  await ctx.addInitScript(NO_SEED);
   await ctx.addInitScript(INIT);
   const page = await ctx.newPage();
   const errs = [];
