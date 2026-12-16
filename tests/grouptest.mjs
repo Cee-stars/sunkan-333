@@ -1,0 +1,169 @@
+/* 構文の見出し（同じ構文の文をひとかたまりに見せる）。
+ *
+ * 使い方:
+ *   python3 -m http.server 8599 --bind 127.0.0.1 &
+ *   node tests/grouptest.mjs
+ *
+ * **390px と 1180px の両方**で走る。見ているのは次の 7 こと。
+ *   ・メモの先頭「構文名（意味）：」から、大きい字と小さい字の見出しができる
+ *   ・見出しは**続けて 2 文以上**のときだけ出る（1 文だけなら出さない）
+ *   ・件数が合う
+ *   ・絞り込みで行が消えたら、そのかたまりの見出しも消える／件数が減る
+ *   ・シャッフル中は見出しを出さない（並びが崩れているため）
+ *   ・見出しは行として数えられない（番号がずれない）
+ *   ・どこでもエラーが出ない
+ */
+const PLAYWRIGHT = process.env.PLAYWRIGHT_PKG || '/opt/node-tools/node_modules/playwright/index.mjs';
+const { chromium } = await import(PLAYWRIGHT);
+
+import fs from 'node:fs';
+const EXEC = [process.env.CHROMIUM]
+  .concat(fs.existsSync('/opt/pw-browsers')
+    ? fs.readdirSync('/opt/pw-browsers')
+        .filter(d => /^chromium-/.test(d))
+        .map(d => ['/opt/pw-browsers/' + d + '/chrome-linux64/chrome',
+                   '/opt/pw-browsers/' + d + '/chrome-linux/chrome'])
+        .reduce((a, b) => a.concat(b), [])
+    : [])
+  .concat(['/usr/bin/google-chrome', '/usr/bin/chromium'])
+  .filter(x => x && fs.existsSync(x))[0];
+const LAUNCH = EXEC ? { executablePath: EXEC } : {};
+
+const APP = 'http://127.0.0.1:8599/index.html';
+let pass = 0, fail = 0;
+const ok = (n, c, e = '') => {
+  c ? (pass++, console.log('  PASS  ' + n))
+    : (fail++, console.log('  FAIL  ' + n + (e ? '  → ' + e : '')));
+};
+
+/* 2 文ずつの 2 かたまり ＋ 1 文だけのかたまり（見出しを出さないほう）＋ メモなし */
+const SRC = [
+  'JA: もっと早く寝ていたら、今こんなに眠くないのに。',
+  "EN: If I'd gone to bed earlier, I wouldn't be so sleepy now.",
+  'MEMO: 混合仮定法（あの時〜していたら、今〜なのに）：If + 過去完了 → would + 原形',
+  '---',
+  'JA: 傘を持ってきていたら、今濡れていないのに。',
+  "EN: If I'd brought an umbrella, I wouldn't be wet now.",
+  'MEMO: 混合仮定法（あの時〜していたら、今〜なのに）：前半は過去、後半は今',
+  '---',
+  'JA: もっと寝る時間があればいいのに。',
+  'EN: I wish I had more time to sleep.',
+  'MEMO: I wish（〜ならいいのに）：I wish + 過去形',
+  '---',
+  'JA: あんなこと言わなければよかった。',
+  "EN: I wish I hadn't said that.",
+  "MEMO: I wish（〜ならいいのに）：hadn't + 過去分詞",
+  '---',
+  'JA: 彼女は母親に似ている。',
+  'EN: She takes after her mother.',
+  'MEMO: take after：〜に似ている',
+  '---',
+  'JA: 今どこにいますか。',
+  'EN: Where are you now?'
+].join('\n');
+
+const b = await chromium.launch(LAUNCH);
+
+for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
+  console.log('\n=== ' + label + ' ===');
+  const ctx = await b.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block' });
+  const p = await ctx.newPage();
+  const errs = [];
+  p.on('pageerror', e => errs.push(String(e)));
+  p.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
+  await p.goto(APP, { waitUntil: 'domcontentloaded' });
+  await p.waitForSelector('.row');
+
+  // 入れる
+  await p.click('#btn-drill-import');
+  await p.waitForTimeout(350);
+  await p.selectOption('#import-target', '');
+  await p.fill('#import-name', 'GrammarSchool');
+  await p.fill('#import-text', SRC);
+  await p.click('#btn-import-save');
+  await p.waitForTimeout(900);
+
+  const heads = () => p.$$eval('#rows .row-group', els => els.map(e => ({
+    title: (e.querySelector('.row-group-title').childNodes[0].textContent || '').trim(),
+    count: (e.querySelector('.row-group-count') || {}).textContent || '',
+    sub: (e.querySelector('.row-group-sub') || {}).textContent || ''
+  })));
+
+  let h = await heads();
+  ok('見出しは 2 つ（1 文だけのかたまりには出さない）', h.length === 2, JSON.stringify(h));
+  ok('1 つめの大きい字が「混合仮定法」', h[0] && h[0].title === '混合仮定法', JSON.stringify(h[0]));
+  ok('1 つめの小さい字がかっこの中', h[0] && h[0].sub === 'あの時〜していたら、今〜なのに', JSON.stringify(h[0]));
+  ok('1 つめの件数が 2 文', h[0] && h[0].count === '2 文', JSON.stringify(h[0]));
+  ok('2 つめが「I wish」', h[1] && h[1].title === 'I wish', JSON.stringify(h[1]));
+  ok('take after（1 文だけ）には見出しが無い',
+    !h.some(x => /take after/.test(x.title)), JSON.stringify(h));
+
+  // 見出しは行として数えない（番号がずれない）
+  const nums = await p.$$eval('#rows .row:not([hidden]) .cell--num', els => els.map(e => e.textContent));
+  ok('番号が 1 から順に振られている', nums.join(',') === '1,2,3,4,5,6', nums.join(','));
+  ok('行の数は 6（見出しは .row ではない）',
+    (await p.$$eval('#rows .row', e => e.length)) === 6);
+
+  // 見出しは押せない（押しても行が開かない）
+  const before = await p.$$eval('#rows .row.is-revealed', e => e.length);
+  await p.click('#rows .row-group');
+  await p.waitForTimeout(250);
+  ok('見出しを押しても行は開かない',
+    (await p.$$eval('#rows .row.is-revealed', e => e.length)) === before);
+
+  // 絞り込み（検索）で、残った文のぶんだけになる
+  await p.fill('#search', 'wish');
+  await p.waitForTimeout(500);
+  h = await heads();
+  ok('検索すると「I wish」だけが残る', h.length === 1 && h[0].title === 'I wish', JSON.stringify(h));
+  ok('検索後の件数も合う', h[0] && h[0].count === '2 文', JSON.stringify(h[0]));
+
+  await p.fill('#search', '眠くない');
+  await p.waitForTimeout(500);
+  h = await heads();
+  ok('1 文しか残らない絞り込みでは見出しを出さない', h.length === 0, JSON.stringify(h));
+
+  await p.fill('#search', '');
+  await p.waitForTimeout(500);
+  ok('検索を消すと見出しが戻る', (await heads()).length === 2);
+
+  // シャッフル中は出さない
+  await p.click('#btn-shuffle');
+  await p.waitForTimeout(400);
+  ok('シャッフル中は見出しを出さない', (await heads()).length === 0);
+  await p.click('#btn-shuffle');
+  await p.waitForTimeout(400);
+  ok('元の順に戻すと見出しも戻る', (await heads()).length === 2);
+
+  /* 行のメモは、見出しに出したぶん（「〜：」）を省く。
+     シャッフルで見出しが消えたら、元のメモに戻す（構文名が行から消えないように） */
+  const firstNote = () => p.$eval('#rows .row .note', e => e.textContent.trim());
+  ok('見出しがある行のメモは、構文名を省いた残りだけ',
+    (await firstNote()) === 'If + 過去完了 → would + 原形', await firstNote());
+  await p.click('#btn-shuffle');
+  await p.waitForTimeout(400);
+  const anyFull = await p.$$eval('#rows .note', els => els.some(e => /^混合仮定法/.test(e.textContent.trim())));
+  ok('シャッフル中は元のメモ（構文名つき）に戻る', anyFull);
+  await p.click('#btn-shuffle');
+  await p.waitForTimeout(400);
+  ok('元の順に戻すとまた省かれる',
+    (await firstNote()) === 'If + 過去完了 → would + 原形', await firstNote());
+
+  /* 縞模様は**見えている行の順**。見出しや、絞り込みで消えた行を数に入れると崩れる */
+  const stripes = () => p.$$eval('#rows .row:not([hidden])',
+    els => els.map(e => e.classList.contains('is-alt') ? 1 : 0).join(''));
+  ok('見出しがあっても縞が 1 行おき', (await stripes()) === '010101', await stripes());
+  await p.fill('#search', 'wish');
+  await p.waitForTimeout(500);
+  ok('絞り込んでも縞が 1 行おき', (await stripes()) === '01', await stripes());
+  await p.fill('#search', '');
+  await p.waitForTimeout(500);
+  ok('検索を消すと縞も戻る', (await stripes()) === '010101', await stripes());
+
+  ok('最後までエラーなし', errs.length === 0, errs.join(' / '));
+  await ctx.close();
+}
+
+await b.close();
+console.log(`\n==== ${pass} PASS / ${fail} FAIL ====`);
+process.exit(fail ? 1 : 0);

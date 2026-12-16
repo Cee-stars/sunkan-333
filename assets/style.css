@@ -762,8 +762,11 @@ button, input, select, textarea {
   transition: background-color var(--dur) var(--ease);
 }
 
-/* 縞模様（スプレッドシート感） */
-.row:nth-child(even) { --row-bg: var(--surface-alt); }
+/* 縞模様（スプレッドシート感）。
+   **見えている行の順**で付ける（app.js の restripeRows が .is-alt を付ける）。
+   nth-child だと、絞り込みで消えた行や構文の見出しまで数に入れてしまい、
+   同じ色が 2 行続いて縞が崩れる。 */
+.row.is-alt { --row-bg: var(--surface-alt); }
 
 @media (hover: hover) and (pointer: fine) {
   .row:hover { --row-bg: var(--hover); }
@@ -1133,6 +1136,48 @@ button, input, select, textarea {
   }
 }
 
+
+/* =============================================================
+   9a2. 構文の見出し（同じ構文の文をひとかたまりに見せる）
+   ============================================================= */
+
+/* メモの先頭の「〜：」から作る見出し。行ではないので、押せないし番号も振らない。
+   左の帯があると、**スクロールしながらでも「いまどの構文か」が目で追える**。
+   出す条件（続けて 2 文以上・シャッフル中は出さない）は app.js のがわ。 */
+.row-group {
+  list-style: none;
+  display: block;
+  margin-block-start: 14px;
+  padding: 10px 14px 9px;
+  border-inline-start: 4px solid var(--accent);
+  background: var(--surface-sunken);
+}
+
+.rows > .row-group:first-child { margin-block-start: 0; }
+
+.row-group-title {
+  display: block;
+  font-size: 1.125rem;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+}
+
+.row-group-sub {
+  display: block;
+  margin-block-start: 3px;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.row-group-count {
+  margin-inline-start: 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-faint);
+}
 
 /* =============================================================
    9b. 一覧の末尾「＋ 文を追加」／自分で足した行

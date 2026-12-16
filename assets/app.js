@@ -51,7 +51,7 @@
 
   // 配信のたびに上げる。設定ダイアログに出して、
   // 「更新が届いているのか」を推測せず確認できるようにするためのもの。
-  var APP_VERSION = 'build 75 (2026-12-13)';
+  var APP_VERSION = 'build 76 (2026-12-15)';
 
   var SEARCH_DEBOUNCE = 120;   // 検索のデバウンス（ミリ秒）
   var PREVIEW_DEBOUNCE = 150;  // 取り込みプレビューのデバウンス（ミリ秒）
@@ -1224,6 +1224,7 @@
         levelTagEl: null,
         levelBtnEl: null,
         gapEl: null,
+        noteEl: null,
         revealed: false
       });
     }
@@ -1262,6 +1263,9 @@
       var note = document.createElement('small');
       note.className = 'note';
       note.textContent = record.note;
+      // 構文の見出しが出ている行では、見出しと同じ所（「〜：」）を省いて短くする。
+      // 書き換えるのは renderGroupHeads。検索は元のメモ全体を見る
+      record.noteEl = note;
       jaEl.appendChild(note);
       // title 属性は付けない。行にカーソルを置いただけでツールチップが出て、
       // 答えを考えている最中にヒントが見えてしまうため。
@@ -1332,6 +1336,8 @@
     while (elRows.firstChild) elRows.removeChild(elRows.firstChild);
     elRows.appendChild(frag);
     renumber();
+    restripeRows();
+    renderGroupHeads();
   }
 
   /** .cell--num を表示順で振り直す */
@@ -1339,6 +1345,134 @@
     for (var i = 0; i < state.order.length; i++) {
       var rec = state.order[i];
       if (rec.numEl) rec.numEl.textContent = String(i + 1);
+    }
+  }
+
+  /* ------------------------------------------------------------
+   * 構文の見出し（同じ構文の文をひとかたまりに見せる）
+   *
+   * **新しい入力欄は足さない。** メモの先頭の「〜：」をそのまま見出しにする。
+   *   MEMO: 混合仮定法（あの時〜していたら、今〜なのに）：If + 過去完了 → would + 原形
+   *   → 大きな字「混合仮定法」／小さな字「あの時〜していたら、今〜なのに」
+   * こうしておけば、取り込むファイルを書くだけでまとまる（アプリの形は変えない）。
+   *
+   * 出さない場合が 3 つある。
+   *   ・メモに「：」が無い、または先頭が長すぎる（ふつうのメモを見出しにしない）
+   *   ・同じ見出しが**続けて 2 文以上**ないとき（1 文ごとの見出しは邪魔なだけ）
+   *   ・シャッフル中（並びが崩れていて、かたまりの意味が無い）
+   * ---------------------------------------------------------- */
+
+  var GROUP_HEAD_MAX = 20;   // 見出し（大きい字）の長さの上限
+  var GROUP_SUB_MAX = 40;    // かっこの中（小さい字）の長さの上限。長すぎたら出さない
+
+  /** メモから見出しを取り出す。見出しに向かないときは null */
+  function groupOf(note) {
+    var s = trim(note);
+    if (!s) return null;
+    var m = /^([^：:]+)[：:]/.exec(s);
+    if (!m) return null;
+    var head = trim(m[1]);
+    if (!head) return null;
+    // 「名前（意味）：」の形なら、かっこの中を小さい字の説明にする。
+    // 長さを見るのは**かっこを外したあと**（説明のぶんで弾かない）
+    var sub = '';
+    var paren = /^(.*?)[（(]([^）)]*)[）)]$/.exec(head);
+    if (paren && trim(paren[1])) {
+      sub = trim(paren[2]);
+      head = trim(paren[1]);
+    }
+    if (!head || head.length > GROUP_HEAD_MAX) return null;
+    if (sub.length > GROUP_SUB_MAX) sub = '';
+    return { key: head + '\u0000' + sub, title: head, sub: sub };
+  }
+
+  function makeGroupEl(g, count) {
+    var li = document.createElement('li');
+    li.className = 'row-group';
+    // 行ではないので、行を数える所・キーで動く所には入れない
+    li.setAttribute('data-group', '1');
+    var h = document.createElement('span');
+    h.className = 'row-group-title';
+    h.setAttribute('role', 'heading');
+    h.setAttribute('aria-level', '3');
+    h.textContent = g.title;
+    var c = document.createElement('span');
+    c.className = 'row-group-count';
+    c.textContent = count + ' 文';
+    h.appendChild(c);
+    li.appendChild(h);
+    if (g.sub) {
+      var s = document.createElement('span');
+      s.className = 'row-group-sub';
+      s.textContent = g.sub;
+      li.appendChild(s);
+    }
+    return li;
+  }
+
+  /** いま見えている行だけを、並び順に取り出す */
+  function shownRecords() {
+    var out = [];
+    for (var i = 0; i < state.order.length; i++) {
+      var rec = state.order[i];
+      if (rec.el && !rec.el.hidden) out.push(rec);
+    }
+    return out;
+  }
+
+  /**
+   * 縞模様を**見えている行の順**で付け直す。
+   * CSS の nth-child に任せると、絞り込みで消えた行や構文の見出しまで数えてしまい、
+   * 同じ色が 2 行続く。
+   */
+  function restripeRows() {
+    var shown = shownRecords();
+    for (var i = 0; i < shown.length; i++) {
+      if (i % 2) shown[i].el.classList.add('is-alt');
+      else shown[i].el.classList.remove('is-alt');
+    }
+  }
+
+  /** メモから見出しのぶん（先頭の「〜：」）を取り除いた残り */
+  function noteTail(note) {
+    var s = trim(note);
+    var m = /^[^：:]+[：:]\s*(.*)$/.exec(s);
+    return m && trim(m[1]) ? trim(m[1]) : s;
+  }
+
+  /** いまの並び・いまの絞り込みに合わせて、見出しを置き直す */
+  function renderGroupHeads() {
+    if (!elRows) return;
+    var old = elRows.querySelectorAll('.row-group'), i;
+    for (i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
+
+    var shown = shownRecords();
+    // 見出しを外したときのために、メモはいったん元に戻す
+    for (i = 0; i < shown.length; i++) {
+      if (shown[i].noteEl) shown[i].noteEl.textContent = shown[i].note;
+    }
+    if (state.shuffled) return;
+
+    var run = 0;
+    while (run < shown.length) {
+      var g = groupOf(shown[run].note);
+      if (!g) { run++; continue; }
+      var end = run + 1;
+      while (end < shown.length) {
+        var next = groupOf(shown[end].note);
+        if (!next || next.key !== g.key) break;
+        end++;
+      }
+      var count = end - run;
+      // 1 文だけのかたまりには見出しを出さない
+      if (count >= 2) {
+        elRows.insertBefore(makeGroupEl(g, count), shown[run].el);
+        // 見出しに出した所は、行のメモからは省く（同じ字を 2 回読ませない）
+        for (i = run; i < end; i++) {
+          if (shown[i].noteEl) shown[i].noteEl.textContent = noteTail(shown[i].note);
+        }
+      }
+      run = end;
     }
   }
 
@@ -1635,6 +1769,10 @@
     // 表示される行が変わるとボタンの意味も変わる（隠れた行は数えない）
     syncToggleAllButton();
 
+    // 縞と構文の見出しは、どの行が見えているかが決まってから付け直す
+    restripeRows();
+    renderGroupHeads();
+
     // AI の音の印と先読みは、絞り込みが落ち着いてから
     audioUpkeep();
     updateStatusBar();
@@ -1685,6 +1823,8 @@
     }
     elRows.appendChild(frag);
     renumber();
+    restripeRows();
+    renderGroupHeads();
   }
 
   /**
