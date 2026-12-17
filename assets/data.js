@@ -1,6 +1,6 @@
 /* 瞬間英作文 — 内蔵の例文データ
    日本語を見た瞬間に英語を声に出す練習用。①〜⑥は 1 セット 60 文（360 文）。
-   そのあとに構文別のセットを足していく（⑦ GrammarSchool 15 文）。
+   そのあとに構文別のセットを足していく（⑦ GrammarSchool 21 文）。
    文法パターンごとに、肯定 → 否定 → 疑問、やさしい順に並べてある。
    形式は CONTRACT.md の { ja, en, note } に従う。note は迷いやすい所だけ。 */
 
@@ -454,7 +454,7 @@ window.SUNKAN_DECKS = [
   {
     id: 'grammar-school',
     name: 'GrammarSchool',
-    description: '混合仮定法／I wish／as if・like（日常で使う 15 文）',
+    description: '混合仮定法／I wish／as if・like／with + O + 分詞（日常で使う 21 文）',
     items: [
       { ja: 'もっと早く寝ていたら、今こんなに眠くないのに。', en: "If I'd gone to bed earlier, I wouldn't be so sleepy now.", note: '混合仮定法（あの時〜していたら、今〜なのに）：If + 過去完了 → would + 原形。会話でよく使う' },
       { ja: 'あんなにお菓子を食べていなかったら、今夕飯でお腹が空いているのに。', en: "If I hadn't eaten so many snacks, I'd be hungry for dinner now.", note: '混合仮定法（あの時〜していたら、今〜なのに）：前半は過去の話、後半は今の話' },
@@ -472,7 +472,14 @@ window.SUNKAN_DECKS = [
       { ja: '雨が降りそうだね。', en: "It looks like it's going to rain.", note: 'as if / like（まるで〜のように／〜みたいだね）：It looks like 〜＝〜しそうだね。会話でよく使う' },
       { ja: '彼はまるで何でも知っているかのように話す。', en: 'He talks as if he knew everything.', note: 'as if / like（まるで〜のように／〜みたいだね）：as if + 過去形＝実際はそうでないのに' },
       { ja: '前にここに来たことがあるような気がする。', en: "I feel like I've been here before.", note: 'as if / like（まるで〜のように／〜みたいだね）：I feel like + 文＝〜な気がする' },
-      { ja: '彼女はまるで何もなかったかのように振る舞った。', en: 'She acted as if nothing had happened.', note: 'as if / like（まるで〜のように／〜みたいだね）：as if + 過去完了＝その時より前のこと' }
+      { ja: '彼女はまるで何もなかったかのように振る舞った。', en: 'She acted as if nothing had happened.', note: 'as if / like（まるで〜のように／〜みたいだね）：as if + 過去完了＝その時より前のこと' },
+
+      { ja: '彼は目を閉じて音楽を聴いていた。', en: 'He was listening to music with his eyes closed.', note: 'with + O + 分詞（付帯状況）：目は「閉じられている」→ 過去分詞 closed' },
+      { ja: '私は犬を横で走らせながらジョギングした。', en: 'I jogged with my dog running beside me.', note: 'with + O + 分詞（付帯状況）：犬は「自分で走る」→ V-ing' },
+      { ja: '彼女は足を組んで座っていた。', en: 'She was sitting with her legs crossed.', note: 'with + O + 分詞（付帯状況）：足は「組まれている」→ 過去分詞' },
+      { ja: 'エアコンをつけたまま寝ないで。', en: "Don't sleep with the air conditioner on.", note: 'with + O + 分詞（付帯状況）：「ついている」状態 → 副詞の on。会話でよく使う' },
+      { ja: '窓を開けたまま運転した。', en: 'I drove with the windows open.', note: 'with + O + 分詞（付帯状況）：「開いている」状態 → 形容詞 open。opened にしない' },
+      { ja: '彼女はテレビをつけたまま寝た。', en: 'She slept with the TV on.', note: 'with + O + 分詞（付帯状況）：with のすぐ後ろは O（the TV）。me は入れない' }
     ]
   }
 

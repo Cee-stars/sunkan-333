@@ -160,7 +160,7 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   await p.waitForTimeout(500);
   ok('検索を消すと縞も戻る', (await stripes()) === '010101', await stripes());
 
-  /* 収録セット「GrammarSchool」が入っていて、3 つの帯に分かれて出る */
+  /* 収録セット「GrammarSchool」が入っていて、構文ごとの帯に分かれて出る */
   const gsValue = await p.$$eval('#deck-select option', els => {
     const hit = els.filter(e => /GrammarSchool/.test(e.textContent))
       .filter(e => e.value !== '')[0];
@@ -170,14 +170,17 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   if (gsValue) {
     await p.selectOption('#deck-select', gsValue);
     await p.waitForTimeout(600);
-    ok('15 文ある', (await p.$$eval('#rows .row', e => e.length)) === 15,
+    ok('21 文ある', (await p.$$eval('#rows .row', e => e.length)) === 21,
       String(await p.$$eval('#rows .row', e => e.length)));
     const gh = await heads();
-    ok('帯は 3 つ', gh.length === 3, JSON.stringify(gh));
-    ok('見出しは 混合仮定法 / I wish / as if / like',
-      gh.map(x => x.title).join('|') === '混合仮定法|I wish|as if / like',
+    ok('帯は 4 つ', gh.length === 4, JSON.stringify(gh));
+    ok('見出しは 混合仮定法 / I wish / as if / like / with + O + 分詞',
+      gh.map(x => x.title).join('|') === '混合仮定法|I wish|as if / like|with + O + 分詞',
       JSON.stringify(gh.map(x => x.title)));
-    ok('どの帯も 5 文', gh.every(x => x.count === '5 文'), JSON.stringify(gh.map(x => x.count)));
+    ok('かっこの中は 付帯状況（4 つめ）', gh[3] && gh[3].sub === '付帯状況', JSON.stringify(gh[3]));
+    ok('はじめの 3 つは 5 文ずつ',
+      gh.slice(0, 3).every(x => x.count === '5 文'), JSON.stringify(gh.map(x => x.count)));
+    ok('with の帯は 6 文', gh[3] && gh[3].count === '6 文', JSON.stringify(gh[3]));
   }
 
   ok('最後までエラーなし', errs.length === 0, errs.join(' / '));
