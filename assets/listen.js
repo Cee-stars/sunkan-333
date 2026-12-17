@@ -19,6 +19,10 @@
  * 1 件の `deck` がその id で、`''` は「どこにも入れていない」＝未分類。
  * **プレイリストを消しても中の文は消さない**（`deck` を `''` に戻すだけ）。
  *
+ * 文は**収録**でも入る（assets/listendata.js）。瞬間英作文の内蔵セットと違い、
+ * 入るのは起動のとき一度だけで、そのあとは自分の文と区別しない（消せる・直せる）。
+ * 入れた印は `sunkan:listen:seeded` に残すので、消した文は更新しても戻らない。
+ *
  * 手触りは場面（phrase.js）とそろえる — 隠す / 開く / ↻ / 検索 / 現在行。
  * **段階（％）と忘却曲線は持たない。** 聞き取りは「言えたか」の自己採点と
  * 噛み合わないので、印は ↻「もう一度」だけにしてある。
@@ -143,6 +147,10 @@
   var LS_DECKS = 'sunkan:listen:decks';
   // 端末ごとの好み（検索語・速さ・いま選んでいるプレイリスト）。**同期しない**
   var LS_UI = 'sunkan:listen:ui';
+  /** 収録（assets/listendata.js）のうち、もう入れたぶんの id。
+   *  **端末ごと。同期しない**（gram.js の `sunkan:gram:seeded` と同じ考え方）。
+   *  印があるぶんは二度と入れないので、消した文は更新しても戻ってこない。 */
+  var LS_SEEDED = 'sunkan:listen:seeded';
 
   /** 「英語を表示したら自動で読み上げる」は瞬間英作文の設定を借りる。
    *  **読むだけで書かない**（あちらの持ち物なので、こちらから触らない）。
@@ -2215,12 +2223,103 @@
    * 17. 起動
    * ========================================================== */
 
+  /**
+   * 収録の入れ先。**id は収録に書いてあるものをそのまま使う** —
+   * 2 台が別々に作ると、同じ名前のプレイリストが 2 つ並んでしまうため。
+   * 同じ名前のものがすでにあれば、そちらへ入れる（増やさない）。
+   * @returns {string} プレイリストの id（名前が無ければ `''`＝未分類）
+   */
+  function seedDeck(group) {
+    var name = deckName(group.deck);
+    if (!name) return '';
+    var id = trim(group.deckId);
+    var hit = (id && findDeck(id)) || findDeckByName(name);
+    if (hit) return hit.id;
+    var deck = { id: id || makeId('listendeck'), name: name, created: Date.now() };
+    state.decks.push(deck);
+    saveDecks();
+    renderDeckSelect();
+    renderDeckManageList();
+    return deck.id;
+  }
+
+  /**
+   * 収録（assets/listendata.js の `window.SUNKAN_LISTEN_SEED`）を入れる。
+   * **1 文につき一度だけ。** 入れた印（LS_SEEDED）は端末ごとに残すので、
+   * 入れたあとで消した文が、アプリを更新するたびに戻ってくることはない。
+   *
+   * 入れないのは次の 3 つ。どれも「勝手に増やさない」ため：
+   *   - もう印が付いている（＝前に入れた。いま無いのは消したから）
+   *   - 同じ id の文がもう在る
+   *   - 同じ英文がもう在る（自分でファイルから取り込んだ人のぶん）
+   *
+   * id は**両方の端末で同じ**なので、2 台が別々に入れても同期で 1 件に揃う。
+   * @returns {number} 入れた数
+   */
+  function seedOnce() {
+    var groups = isArr(window.SUNKAN_LISTEN_SEED) ? window.SUNKAN_LISTEN_SEED : [];
+    if (!groups.length) return 0;
+
+    var done = {}, i, j, id;
+    var marks = readJSON(LS_SEEDED);
+    if (isArr(marks)) {
+      for (i = 0; i < marks.length; i++) {
+        id = trim(marks[i]);
+        if (id) done[id] = 1;
+      }
+    }
+
+    var haveId = {}, haveText = {};
+    for (i = 0; i < state.items.length; i++) {
+      haveId[state.items[i].id] = 1;
+      haveText[dupKey(state.items[i].en)] = 1;
+    }
+
+    var added = 0, marked = false, now = Date.now();
+    for (i = 0; i < groups.length; i++) {
+      var group = isObj(groups[i]) ? groups[i] : {};
+      var list = isArr(group.items) ? group.items : [];
+      var fresh = [], key;
+      for (j = 0; j < list.length; j++) {
+        var raw = isObj(list[j]) ? list[j] : {};
+        id = trim(raw.id);
+        var en = trim(raw.en);
+        if (!id || !chunksOf(en).length) continue;   // 形が違うものは見ない
+        if (done[id]) continue;
+        done[id] = 1;
+        marked = true;        // 入らなくても印は付ける（毎回見に来ないように）
+        key = dupKey(en);
+        if (haveId[id] || haveText[key]) continue;
+        haveId[id] = 1;
+        haveText[key] = 1;
+        fresh.push({ id: id, en: en, ja: trim(raw.ja), note: trim(raw.note) });
+      }
+      if (!fresh.length) continue;
+      var deckId = seedDeck(group);
+      for (j = 0; j < fresh.length; j++) {
+        fresh[j].deck = deckId;
+        fresh[j].created = now + added;   // 書いた順を保つ
+        state.items.push(fresh[j]);
+        added++;
+      }
+    }
+
+    if (added) saveItems();
+    if (marked) {
+      var keys = [];
+      for (id in done) { if (done.hasOwnProperty(id)) keys.push(id); }
+      writeJSON(LS_SEEDED, keys);
+    }
+    return added;
+  }
+
   function init() {
     // 画面がまだ無い版の index.html でも、読み込めるだけで害が無いようにする
     if (!elView && !elRows) return;
 
     initSpeech();
     loadAll();
+    seedOnce();     // 収録を入れる（loadAll のあと・画面を作る前）
     bindEvents();
     renderRates();
     renderAiChip();

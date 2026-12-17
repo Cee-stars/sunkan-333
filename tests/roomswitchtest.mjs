@@ -57,9 +57,23 @@ const ok = (n, c, e = '') => { c ? (pass++, console.log('  PASS  ' + n)) : (fail
 
 const browser = await chromium.launch(LAUNCH);
 
+/* 収録（assets/listendata.js）は、このテストでは入れない。
+   入れてしまうと「まっさらな端末に 1 件足したら 1 件」のような数の
+   確かめが合わなくなる。収録そのものは tests/listenseedtest.mjs で見ている。
+   listendata.js の代入を黙って捨てて、いつも空の配列を返すようにする
+   （収録に文を足しても、このテストを直さなくて済むように）。 */
+const NO_SEED = () => {
+  Object.defineProperty(window, 'SUNKAN_LISTEN_SEED', {
+    get: function () { return []; },
+    set: function () {},
+    configurable: false
+  });
+};
+
 /** 1 台ぶんを開く。端末ごとに別の入れ物にする（localStorage を分けるため） */
 async function device(label, width) {
   const ctx = await browser.newContext({ viewport: { width, height: 844 }, serviceWorkers: 'block' });
+  await ctx.addInitScript(NO_SEED);
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', e => errs.push(label + ': ' + e));

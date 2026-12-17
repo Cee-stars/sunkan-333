@@ -35,8 +35,22 @@ let bad = 0;
 let pass = 0;
 const ok = (n, c, e='') => { c ? (pass++, console.log('  PASS  ' + n)) : (bad++, console.log('  FAIL  ' + n + (e ? '  → ' + e : ''))); };
 
+/* 収録（assets/listendata.js）は、このテストでは入れない。
+   入れてしまうと「まっさらな端末に 1 件足したら 1 件」のような数の
+   確かめが合わなくなる。収録そのものは tests/listenseedtest.mjs で見ている。
+   listendata.js の代入を黙って捨てて、いつも空の配列を返すようにする
+   （収録に文を足しても、このテストを直さなくて済むように）。 */
+const NO_SEED = () => {
+  Object.defineProperty(window, 'SUNKAN_LISTEN_SEED', {
+    get: function () { return []; },
+    set: function () {},
+    configurable: false
+  });
+};
+
 async function dev(w) {
   const ctx = await b.newContext({ viewport: { width: w, height: 900 }, serviceWorkers: 'block' });
+  await ctx.addInitScript(NO_SEED);
   const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push(String(e)));
   await p.goto('http://127.0.0.1:8599/', { waitUntil: 'domcontentloaded' });
@@ -120,6 +134,37 @@ ok('消した 1 件が B からも消える', sb3.n === 54, 'B=' + sb3.n);
 ok('消したものが A に戻らない', (await state(A)).n === 54, 'A=' + (await state(A)).n);
 ok('JS のエラーが出ていない', A.errs.length === 0 && B.errs.length === 0,
    A.errs.concat(B.errs).join(' / '));
+
+/* --- 収録（assets/listendata.js）が 2 台で二重にならないか ---
+   収録の id は 2 台とも同じなので、別々に入っても同期で 1 件に揃うはず。
+   ここだけは NO_SEED を外して、本物の収録を入れた端末どうしで見る。 */
+const ROOM2 = 'listenseed-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+async function devSeeded(w) {
+  const ctx = await b.newContext({ viewport: { width: w, height: 900 }, serviceWorkers: 'block' });
+  const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(String(e)));
+  await p.goto('http://127.0.0.1:8599/', { waitUntil: 'domcontentloaded' });
+  await p.waitForSelector('.row', { state: 'attached' });
+  await p.evaluate(a => { localStorage.setItem('sunkan:sync:cfUrl', a.w); localStorage.setItem('sunkan:sync:cfRoom', a.r); }, { w: W, r: ROOM2 });
+  await p.reload({ waitUntil: 'domcontentloaded' });
+  await p.waitForSelector('.row', { state: 'attached' });
+  return { ctx, p, errs };
+}
+const C = await devSeeded(1180), D = await devSeeded(390);
+const seedN = await C.p.evaluate(() =>
+  (window.SUNKAN_LISTEN_SEED || []).reduce((n, g) => n + (g.items || []).length, 0));
+ok('2 台とも収録が入っている', (await state(C)).n === seedN && (await state(D)).n === seedN,
+   'C=' + (await state(C)).n + ' D=' + (await state(D)).n + ' 収録=' + seedN);
+console.log('C 同期:', await sync(C));
+console.log('D 同期:', await sync(D));
+console.log('C 同期2:', await sync(C));
+const sc = await state(C), sd = await state(D);
+ok('収録が二重にならない（C）', sc.n === seedN, 'C=' + sc.n);
+ok('収録が二重にならない（D）', sd.n === seedN, 'D=' + sd.n);
+ok('収録のプレイリストも増えない', sc.decks.length === sd.decks.length && sc.decks.length <= 1,
+   'C=' + sc.decks.join() + ' D=' + sd.decks.join());
+ok('JS のエラーが出ていない（収録）', C.errs.length === 0 && D.errs.length === 0,
+   C.errs.concat(D.errs).join(' / '));
 
 await b.close();
 console.log(`\n==== ${pass} PASS / ${bad} FAIL ====`);
