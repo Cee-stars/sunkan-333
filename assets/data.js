@@ -1,6 +1,6 @@
 /* 瞬間英作文 — 内蔵の例文データ
    日本語を見た瞬間に英語を声に出す練習用。①〜⑥は 1 セット 60 文（360 文）。
-   そのあとに構文別のセットを足していく（⑦ GrammarSchool 21 文）。
+   そのあとに構文別のセットを足していく（⑦ GrammarSchool 21 文、⑧ 構文 25 文）。
    文法パターンごとに、肯定 → 否定 → 疑問、やさしい順に並べてある。
    形式は CONTRACT.md の { ja, en, note } に従う。note は迷いやすい所だけ。 */
 
@@ -480,6 +480,44 @@ window.SUNKAN_DECKS = [
       { ja: 'エアコンをつけたまま寝ないで。', en: "Don't sleep with the air conditioner on.", note: 'with + O + 分詞（付帯状況）：「ついている」状態 → 副詞の on。会話でよく使う' },
       { ja: '窓を開けたまま運転した。', en: 'I drove with the windows open.', note: 'with + O + 分詞（付帯状況）：「開いている」状態 → 形容詞 open。opened にしない' },
       { ja: '彼女はテレビをつけたまま寝た。', en: 'She slept with the TV on.', note: 'with + O + 分詞（付帯状況）：with のすぐ後ろは O（the TV）。me は入れない' }
+    ]
+  },
+
+  /* --- ⑧ 構文 25（Video の文から広げた言い回し） --- */
+  {
+    id: 'kobun',
+    name: '構文',
+    description: "I don't V that much／Mostly, I V／I don't like N, so V／my portion of N／some other N to V（5 つ × 5 文）",
+    items: [
+      { ja: 'テレビはそんなに見ない。', en: "I don't watch TV that much.", note: "I don't V that much（そんなに〜しない）：that much は否定文で使う。文の終わりに置く" },
+      { ja: 'コーヒーはそんなに飲まない。', en: "I don't drink coffee that much.", note: "I don't V that much（そんなに〜しない）：目的語（coffee）のあとに that much" },
+      { ja: '料理はそんなにしない。', en: "I don't cook that much.", note: "I don't V that much（そんなに〜しない）：目的語が無いときは動詞のすぐあと" },
+      { ja: 'Facebook はそんなに使わない。', en: "I don't use Facebook that much.", note: "I don't V that much（そんなに〜しない）：so much より that much のほうが会話で自然" },
+      { ja: '職場ではそんなに話さない。', en: "I don't talk that much at work.", note: "I don't V that much（そんなに〜しない）：場所を足すときは that much のあと" },
+
+      { ja: 'たいていは家で食べる。', en: 'Mostly, I eat at home.', note: 'Mostly, I V（たいていは〜する）：Mostly, + 主語 + 動詞。文の頭に置いてコンマ' },
+      { ja: 'たいていは電車でそこへ行く。', en: 'Mostly, I go there by train.', note: 'Mostly, I V（たいていは〜する）：by train＝電車で（a も the も付けない）' },
+      { ja: 'たいていは夜に勉強する。', en: 'Mostly, I study at night.', note: 'Mostly, I V（たいていは〜する）：at night＝夜に' },
+      { ja: 'たいていはポッドキャストを聞く。', en: 'Mostly, I listen to podcasts.', note: 'Mostly, I V（たいていは〜する）：listen to 〜＝〜を聞く。to を落とさない' },
+      { ja: 'たいていは屋内で働いている。', en: 'Mostly, I work indoors.', note: 'Mostly, I V（たいていは〜する）：indoors は副詞なので in は要らない' },
+
+      { ja: '人混みが好きじゃないので、早く行く。', en: "I don't like crowds, so I go early.", note: "I don't like N, so V（〜が好きじゃないので〜する）：so の前にコンマ。好みが先、することが後" },
+      { ja: '辛い物が好きじゃないので、辛くない物を頼む。', en: "I don't like spicy food, so I order something mild.", note: "I don't like N, so V（〜が好きじゃないので〜する）：something mild＝辛くない物。形容詞は something の後ろ" },
+      { ja: '寒いのが好きじゃないので、中にいる。', en: "I don't like cold weather, so I stay inside.", note: "I don't like N, so V（〜が好きじゃないので〜する）：stay inside＝中にいる" },
+      { ja: '電話が好きじゃないので、メッセージを送る。', en: "I don't like phone calls, so I send messages.", note: "I don't like N, so V（〜が好きじゃないので〜する）：phone calls＝電話（数えるので複数）" },
+      { ja: '遅刻が好きじゃないので、早く出る。', en: "I don't like being late, so I leave early.", note: "I don't like N, so V（〜が好きじゃないので〜する）：like のあとに動詞を続けるときは being（動名詞）" },
+
+      { ja: 'ピザの自分の分を食べた。', en: 'I ate my portion of the pizza.', note: 'my portion of N（N の自分の分）：my portion of the 〜＝その〜のうち自分の分' },
+      { ja: '会計の自分の分を払った。', en: 'I paid my portion of the bill.', note: 'my portion of N（N の自分の分）：bill＝会計、請求' },
+      { ja: '仕事の自分の分を終えた。', en: 'I finished my portion of the work.', note: 'my portion of N（N の自分の分）：work は数えないので a を付けない' },
+      { ja: 'ケーキの自分の分を彼女にあげた。', en: 'I gave her my portion of the cake.', note: 'my portion of N（N の自分の分）：give 人 もの の順' },
+      { ja: 'ご飯の自分の分を後に取っておいた。', en: 'I saved my portion of the rice for later.', note: 'my portion of N（N の自分の分）：for later＝後のために' },
+
+      { ja: '何か他の学ぶ方法が必要だ。', en: 'I need some other way to learn.', note: 'some other N to V（何か他の〜する N）：some other + 名詞 + to + 動詞。to 以下が名詞を説明する' },
+      { ja: '他にやることがいくつかある。', en: 'I have some other things to do.', note: 'some other N to V（何か他の〜する N）：数えられるものは複数（things）でもよい' },
+      { ja: 'どこか他の食べる場所を探そう。', en: "Let's find some other place to eat.", note: 'some other N to V（何か他の〜する N）：place to eat＝食べる場所' },
+      { ja: '何か他の読む本が欲しい。', en: 'I want some other book to read.', note: 'some other N to V（何か他の〜する N）：book to read＝読む本' },
+      { ja: '何か他の履く靴を探している。', en: "I'm looking for some other shoes to wear.", note: 'some other N to V（何か他の〜する N）：shoes は 2 つで 1 組なので always 複数。wear＝身につける' }
     ]
   }
 
