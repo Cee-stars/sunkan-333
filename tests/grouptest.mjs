@@ -183,6 +183,28 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
     ok('with の帯は 6 文', gh[3] && gh[3].count === '6 文', JSON.stringify(gh[3]));
   }
 
+  /* 収録セット「構文」も、5 つの帯に分かれて出る */
+  const kbValue = await p.$$eval('#deck-select option', els => {
+    const hit = els.filter(e => e.textContent.trim() === '構文').filter(e => e.value !== '')[0];
+    return hit ? hit.value : '';
+  });
+  ok('収録セットに 構文 がある', !!kbValue, kbValue);
+  if (kbValue) {
+    await p.selectOption('#deck-select', kbValue);
+    await p.waitForTimeout(600);
+    ok('25 文ある', (await p.$$eval('#rows .row', e => e.length)) === 25,
+      String(await p.$$eval('#rows .row', e => e.length)));
+    const kh = await heads();
+    ok('帯は 5 つ', kh.length === 5, JSON.stringify(kh));
+    ok('見出しが構文の形になっている',
+      kh.map(x => x.title).join('|')
+        === "I don't V that much|Mostly, I V|I don't like N, so V|my portion of N|some other N to V",
+      JSON.stringify(kh.map(x => x.title)));
+    ok('かっこの中（1 つめ）は そんなに〜しない', kh[0] && kh[0].sub === 'そんなに〜しない',
+      JSON.stringify(kh[0]));
+    ok('どの帯も 5 文', kh.every(x => x.count === '5 文'), JSON.stringify(kh.map(x => x.count)));
+  }
+
   ok('最後までエラーなし', errs.length === 0, errs.join(' / '));
   await ctx.close();
 }
