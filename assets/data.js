@@ -1,6 +1,6 @@
 /* 瞬間英作文 — 内蔵の例文データ
    日本語を見た瞬間に英語を声に出す練習用。①〜⑥は 1 セット 60 文（360 文）。
-   そのあとに構文別のセットを足していく（⑦ GrammarSchool 31 文、⑧ 構文 25 文）。
+   そのあとに構文別のセットを足していく（⑦ GrammarSchool 51 文、⑧ 構文 25 文）。
    文法パターンごとに、肯定 → 否定 → 疑問、やさしい順に並べてある。
    形式は CONTRACT.md の { ja, en, note } に従う。note は迷いやすい所だけ。 */
 
@@ -454,7 +454,7 @@ window.SUNKAN_DECKS = [
   {
     id: 'grammar-school',
     name: 'GrammarSchool',
-    description: '混合仮定法／I wish／as if・like／with + O + 分詞／If S should V／If S were to V（日常で使う 31 文）',
+    description: '混合仮定法／I wish／as if・like／with + O + 分詞／If S should V／If S were to V／関係副詞（日常で使う 51 文）',
     items: [
       { ja: 'もっと早く寝ていたら、今こんなに眠くないのに。', en: "If I'd gone to bed earlier, I wouldn't be so sleepy now.", note: '混合仮定法（あの時〜していたら、今〜なのに）：If + 過去完了 → would + 原形。会話でよく使う' },
       { ja: 'あんなにお菓子を食べていなかったら、今夕飯でお腹が空いているのに。', en: "If I hadn't eaten so many snacks, I'd be hungry for dinner now.", note: '混合仮定法（あの時〜していたら、今〜なのに）：前半は過去の話、後半は今の話' },
@@ -491,7 +491,31 @@ window.SUNKAN_DECKS = [
       { ja: '仮に海外に住むとしたら、カナダを選ぶだろう。', en: 'If I were to live abroad, I would choose Canada.', note: 'If S were to V（仮に〜するとしたら）：abroad は副詞なので in を付けない' },
       { ja: '仮に英語が話せなくなるとしたら、悲しいだろう。', en: 'If I were to lose my English, I would be sad.', note: 'If S were to V（仮に〜するとしたら）：lose my English＝英語が（使えなく）なる' },
       { ja: '仮に有名人に会えるとしたら、誰がいい？', en: 'If you were to meet a famous person, who would it be?', note: 'If S were to V（仮に〜するとしたら）：who would it be?＝誰がいい？（it で受ける）' },
-      { ja: '仮に転職するとしたら、通訳者になるだろう。', en: 'If I were to change jobs, I would become an interpreter.', note: 'If S were to V（仮に〜するとしたら）：change jobs＝転職する（jobs と複数）' }
+      { ja: '仮に転職するとしたら、通訳者になるだろう。', en: 'If I were to change jobs, I would become an interpreter.', note: 'If S were to V（仮に〜するとしたら）：change jobs＝転職する（jobs と複数）' },
+
+      { ja: 'ここが毎日走っている公園です。', en: 'This is the park where I run every day.', note: '関係副詞 where（〜する場所）：where のあとは文がそろっている（主語＋動詞）。場所の名詞を説明する' },
+      { ja: 'ここが私が働いている会社です。', en: 'This is the company where I work.', note: '関係副詞 where（〜する場所）：work は自動詞なので目的語が無くてよい' },
+      { ja: '新町は私が電車に乗る駅です。', en: 'Shinmachi is the station where I get on the train.', note: '関係副詞 where（〜する場所）：get on the train＝電車に乗る' },
+      { ja: '静かに勉強できるカフェを知っている。', en: 'I know a cafe where we can study quietly.', note: '関係副詞 where（〜する場所）：a cafe でも使える（the でなくてよい）' },
+      { ja: 'ここがあなたが筋トレしているジム？', en: 'Is this the gym where you work out?', note: '関係副詞 where（〜する場所）：work out＝筋トレする' },
+
+      { ja: '犬たちを迎えた日を覚えている。', en: 'I remember the day when I got my dogs.', note: '関係副詞 when（〜する時）：when のあとは文がそろっている。時の名詞を説明する' },
+      { ja: '12 月は家族が集まる月です。', en: 'December is the month when my family gets together.', note: '関係副詞 when（〜する時）：family は 1 つのまとまりなので gets' },
+      { ja: '日曜日は私がのんびりできる日です。', en: 'Sunday is the day when I can relax.', note: '関係副詞 when（〜する時）：the day when 〜＝〜する日' },
+      { ja: '初めて英語を話した時のことは絶対に忘れない。', en: "I'll never forget the time when I first spoke English.", note: '関係副詞 when（〜する時）：the time when 〜＝〜した時のこと' },
+      { ja: '私たちが出会った日を覚えてる？', en: 'Do you remember the day when we met?', note: '関係副詞 when（〜する時）：疑問文でもそのままの形' },
+
+      { ja: 'それが私が英語を勉強する理由です。', en: "That's the reason why I study English.", note: '関係副詞 why（〜する理由）：the reason why 〜＝〜する理由' },
+      { ja: 'それが私が早起きする理由です。', en: "That's the reason why I get up early.", note: '関係副詞 why（〜する理由）：get up early＝早起きする' },
+      { ja: '彼が怒っていた理由が分からない。', en: "I don't know the reason why he was angry.", note: '関係副詞 why（〜する理由）：知らない・分からないと言うときにもそのまま使える' },
+      { ja: 'あなたが辞めた理由を教えて。', en: 'Tell me the reason why you quit.', note: '関係副詞 why（〜する理由）：quit は過去形も quit（形が変わらない）' },
+      { ja: 'だから昨日は走らなかった。', en: "That's why I didn't run yesterday.", note: "関係副詞 why（〜する理由）：That's why 〜＝だから〜。the reason を省いた形。会話でよく使う" },
+
+      { ja: 'これが私の新しい単語の覚え方です。', en: 'This is how I learn new words.', note: '関係副詞 how（〜のやり方）：This is how 〜＝これが〜のやり方。the way how とは言わない' },
+      { ja: 'これが私のシャドーイングのやり方です。', en: 'This is how I shadow.', note: '関係副詞 how（〜のやり方）：shadow は動詞でも使える' },
+      { ja: '私は彼女の話し方が好きだ。', en: 'I like the way she talks.', note: '関係副詞 how（〜のやり方）：the way + 文＝〜のしかた。how を足さない' },
+      { ja: 'これをどうやって作ったか教えてくれる？', en: 'Can you tell me how you made this?', note: '関係副詞 how（〜のやり方）：tell me how + 文＝どうやって〜したか教えて' },
+      { ja: 'そうやってパキスタンの友達と出会ったんだ。', en: "That's how I met my friend from Pakistan.", note: "関係副詞 how（〜のやり方）：That's how 〜＝そうやって〜した。会話でよく使う" }
     ]
   },
 
