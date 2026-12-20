@@ -1,6 +1,6 @@
 /* 瞬間英作文 — 内蔵の例文データ
    日本語を見た瞬間に英語を声に出す練習用。①〜⑥は 1 セット 60 文（360 文）。
-   そのあとに構文別のセットを足していく（⑦ GrammarSchool 21 文、⑧ 構文 25 文）。
+   そのあとに構文別のセットを足していく（⑦ GrammarSchool 31 文、⑧ 構文 25 文）。
    文法パターンごとに、肯定 → 否定 → 疑問、やさしい順に並べてある。
    形式は CONTRACT.md の { ja, en, note } に従う。note は迷いやすい所だけ。 */
 
@@ -454,7 +454,7 @@ window.SUNKAN_DECKS = [
   {
     id: 'grammar-school',
     name: 'GrammarSchool',
-    description: '混合仮定法／I wish／as if・like／with + O + 分詞（日常で使う 21 文）',
+    description: '混合仮定法／I wish／as if・like／with + O + 分詞／If S should V／If S were to V（日常で使う 31 文）',
     items: [
       { ja: 'もっと早く寝ていたら、今こんなに眠くないのに。', en: "If I'd gone to bed earlier, I wouldn't be so sleepy now.", note: '混合仮定法（あの時〜していたら、今〜なのに）：If + 過去完了 → would + 原形。会話でよく使う' },
       { ja: 'あんなにお菓子を食べていなかったら、今夕飯でお腹が空いているのに。', en: "If I hadn't eaten so many snacks, I'd be hungry for dinner now.", note: '混合仮定法（あの時〜していたら、今〜なのに）：前半は過去の話、後半は今の話' },
@@ -479,7 +479,19 @@ window.SUNKAN_DECKS = [
       { ja: '彼女は足を組んで座っていた。', en: 'She was sitting with her legs crossed.', note: 'with + O + 分詞（付帯状況）：足は「組まれている」→ 過去分詞' },
       { ja: 'エアコンをつけたまま寝ないで。', en: "Don't sleep with the air conditioner on.", note: 'with + O + 分詞（付帯状況）：「ついている」状態 → 副詞の on。会話でよく使う' },
       { ja: '窓を開けたまま運転した。', en: 'I drove with the windows open.', note: 'with + O + 分詞（付帯状況）：「開いている」状態 → 形容詞 open。opened にしない' },
-      { ja: '彼女はテレビをつけたまま寝た。', en: 'She slept with the TV on.', note: 'with + O + 分詞（付帯状況）：with のすぐ後ろは O（the TV）。me は入れない' }
+      { ja: '彼女はテレビをつけたまま寝た。', en: 'She slept with the TV on.', note: 'with + O + 分詞（付帯状況）：with のすぐ後ろは O（the TV）。me は入れない' },
+
+      { ja: '万一助けが必要になったら、電話して。', en: 'If you should need help, call me.', note: 'If S should V（万一〜したら）：should は「まず無いだろうけど」の気持ち。後ろは命令文でよい' },
+      { ja: '万一電車が遅れたら、私に連絡して。', en: 'If the train should be late, contact me.', note: 'If S should V（万一〜したら）：should be late＝万一遅れたら。be を落とさない' },
+      { ja: '万一雨が降ったら、ランニングは中止します。', en: 'If it should rain, I will cancel my run.', note: 'If S should V（万一〜したら）：後ろは will でよい（仮定法過去と違って would にしない）' },
+      { ja: '万一みずきさんに会ったら、よろしく伝えて。', en: 'If you should see Mizuki-san, say hello for me.', note: 'If S should V（万一〜したら）：say hello for me＝よろしく伝えて' },
+      { ja: '万一私が忘れたら、思い出させてね。', en: 'If I should forget, please remind me.', note: 'If S should V（万一〜したら）：remind 人＝人に思い出させる' },
+
+      { ja: '仮に宝くじが当たるとしたら、何を買う？', en: 'If you were to win the lottery, what would you buy?', note: 'If S were to V（仮に〜するとしたら）：were to は「仮に」。主語が何でも were。後ろは would' },
+      { ja: '仮に海外に住むとしたら、カナダを選ぶだろう。', en: 'If I were to live abroad, I would choose Canada.', note: 'If S were to V（仮に〜するとしたら）：abroad は副詞なので in を付けない' },
+      { ja: '仮に英語が話せなくなるとしたら、悲しいだろう。', en: 'If I were to lose my English, I would be sad.', note: 'If S were to V（仮に〜するとしたら）：lose my English＝英語が（使えなく）なる' },
+      { ja: '仮に有名人に会えるとしたら、誰がいい？', en: 'If you were to meet a famous person, who would it be?', note: 'If S were to V（仮に〜するとしたら）：who would it be?＝誰がいい？（it で受ける）' },
+      { ja: '仮に転職するとしたら、通訳者になるだろう。', en: 'If I were to change jobs, I would become an interpreter.', note: 'If S were to V（仮に〜するとしたら）：change jobs＝転職する（jobs と複数）' }
     ]
   },
 

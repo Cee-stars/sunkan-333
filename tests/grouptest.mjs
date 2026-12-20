@@ -170,17 +170,21 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   if (gsValue) {
     await p.selectOption('#deck-select', gsValue);
     await p.waitForTimeout(600);
-    ok('21 文ある', (await p.$$eval('#rows .row', e => e.length)) === 21,
+    ok('31 文ある', (await p.$$eval('#rows .row', e => e.length)) === 31,
       String(await p.$$eval('#rows .row', e => e.length)));
     const gh = await heads();
-    ok('帯は 4 つ', gh.length === 4, JSON.stringify(gh));
-    ok('見出しは 混合仮定法 / I wish / as if / like / with + O + 分詞',
-      gh.map(x => x.title).join('|') === '混合仮定法|I wish|as if / like|with + O + 分詞',
+    ok('帯は 6 つ', gh.length === 6, JSON.stringify(gh));
+    ok('見出しが構文の名前になっている',
+      gh.map(x => x.title).join('|')
+        === '混合仮定法|I wish|as if / like|with + O + 分詞|If S should V|If S were to V',
       JSON.stringify(gh.map(x => x.title)));
     ok('かっこの中は 付帯状況（4 つめ）', gh[3] && gh[3].sub === '付帯状況', JSON.stringify(gh[3]));
-    ok('はじめの 3 つは 5 文ずつ',
-      gh.slice(0, 3).every(x => x.count === '5 文'), JSON.stringify(gh.map(x => x.count)));
-    ok('with の帯は 6 文', gh[3] && gh[3].count === '6 文', JSON.stringify(gh[3]));
+    ok('かっこの中は 万一〜したら（5 つめ）', gh[4] && gh[4].sub === '万一〜したら', JSON.stringify(gh[4]));
+    ok('かっこの中は 仮に〜するとしたら（6 つめ）',
+      gh[5] && gh[5].sub === '仮に〜するとしたら', JSON.stringify(gh[5]));
+    ok('with の帯だけ 6 文、ほかは 5 文ずつ',
+      gh.map(x => x.count).join('|') === '5 文|5 文|5 文|6 文|5 文|5 文',
+      JSON.stringify(gh.map(x => x.count)));
   }
 
   /* 収録セット「構文」も、5 つの帯に分かれて出る */
