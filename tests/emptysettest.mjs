@@ -1,12 +1,17 @@
-/* 中身の無い収録セット「１文瞬間英作文」が、ちゃんと入れ物として使えるか。
+/* 収録セット「１文瞬間英作文」が、ちゃんと足していける入れ物になっているか。
  *
  * 使い方:
  *   python3 -m http.server 8599 --bind 127.0.0.1 &
  *   node tests/emptysettest.mjs
  *
- * 文を持たない収録セットはここだけなので、「0 件でも落ちない」「＋ で足せる」
- * 「足したぶんが読み直しても残る」を見張る。足した文は `sunkan:added` に入る
- * （収録セットそのものは書き換えない）ので、そこも確かめる。
+ * 見張るのは 3 つ。
+ *   1. 0 件でも落ちない（収録セットは items が空でもよい、という決まり）
+ *   2. ＋ から足せる
+ *   3. 足したぶんが読み直しても残る（`sunkan:added` に入る＝収録セットは
+ *      書き換えない。だからアプリを更新しても消えない）
+ *
+ * 1 は、いまは中身が入っているので**収録を空にすり替えて**見る
+ * （data.js の中身が増えてもこのテストを直さなくて済むように）。
  */
 const { chromium } = await import('/opt/node-tools/node_modules/playwright/index.mjs');
 /* Chromium の置き場は、入れ物（コンテナ）が替わると動く。あるものを探してから使う。 */
@@ -48,13 +53,18 @@ async function run(w) {
   ok('名前が「' + NAME + '」', !!mine && mine.t.indexOf(NAME) >= 0, mine && mine.t);
   ok('収録セットの側に並んでいる', !!mine && mine.g === '収録セット', mine && mine.g);
 
-  /* --- 空でも落ちない --- */
+  /* --- 収録の 3 文が出るか。構文の帯は出ない（ここは構文でまとめない） --- */
   await p.selectOption('#deck-select', DECK);
   await p.waitForTimeout(600);
-  ok('行が 0 件', (await p.$$eval('#rows .row', e => e.length)) === 0);
-  const body = await p.$eval('#view-drill', e => e.textContent);
-  ok('「文がありません」と出る', /文がありません/.test(body));
-  ok('足し方の案内が出る', /文を追加/.test(body));
+  const seeded = await p.evaluate(() =>
+    (window.SUNKAN_DECKS.filter(d => d.id === 'one-sentence')[0] || { items: [] }).items);
+  ok('収録のぶんが出ている',
+    (await p.$$eval('#rows .row', e => e.length)) === seeded.length,
+    (await p.$$eval('#rows .row', e => e.length)) + ' / ' + seeded.length);
+  const jas = await p.$$eval('#rows .row', e => e.map(x => x.textContent));
+  ok('日本語がそのまま並ぶ',
+    seeded.every((it, i) => jas[i] && jas[i].indexOf(it.ja) >= 0), JSON.stringify(jas));
+  ok('構文の帯は出ない', (await p.$$eval('#rows .row-group', e => e.length)) === 0);
   ok('ここまで JS のエラーが無い', errs.length === 0, errs.join(' / '));
 
   /* --- ＋ から 1 文足せるか --- */
@@ -71,7 +81,7 @@ async function run(w) {
   await p.waitForTimeout(400);
   await p.click('#btn-add-close').catch(() => {});
   await p.waitForTimeout(300);
-  ok('1 行になる', (await p.$$eval('#rows .row', e => e.length)) === 1,
+  ok('1 行増える', (await p.$$eval('#rows .row', e => e.length)) === seeded.length + 1,
     String(await p.$$eval('#rows .row', e => e.length)));
 
   /* --- 足したぶんは sunkan:added に入る（収録セットは書き換えない） --- */
@@ -84,17 +94,54 @@ async function run(w) {
   await p.waitForSelector('#rows .row', { state: 'attached' });
   await p.selectOption('#deck-select', DECK);
   await p.waitForTimeout(600);
-  ok('読み直しても 1 行', (await p.$$eval('#rows .row', e => e.length)) === 1,
+  ok('読み直しても増えたまま',
+    (await p.$$eval('#rows .row', e => e.length)) === seeded.length + 1,
     String(await p.$$eval('#rows .row', e => e.length)));
-  ok('日本語がそのまま',
-    (await p.$eval('#rows .row', e => e.textContent)).indexOf('きょう足した 1 文です。') >= 0);
+  ok('足した文が残っている',
+    (await p.$eval('#view-drill', e => e.textContent)).indexOf('きょう足した 1 文です。') >= 0);
   ok('最後まで JS のエラーが無い', errs.length === 0, errs.join(' / '));
 
   await ctx.close();
 }
 
+/** 収録を空にすり替えて、0 件でも落ちないかを見る */
+async function runEmpty(w) {
+  console.log('\n=== 幅 ' + w + '（収録を空にして） ===');
+  const ctx = await b.newContext({ viewport: { width: w, height: 900 }, serviceWorkers: 'block' });
+  // data.js の代入を横取りして、このセットだけ中身を空にする
+  await ctx.addInitScript(() => {
+    var held = null;
+    Object.defineProperty(window, 'SUNKAN_DECKS', {
+      get: function () { return held; },
+      set: function (v) {
+        held = (v || []).map(function (d) {
+          return d && d.id === 'one-sentence'
+            ? { id: d.id, name: d.name, description: d.description, items: [] } : d;
+        });
+      },
+      configurable: false
+    });
+  });
+  const p = await ctx.newPage();
+  const errs = [];
+  p.on('pageerror', e => errs.push(String(e)));
+  await p.goto('http://127.0.0.1:8599/', { waitUntil: 'domcontentloaded' });
+  await p.waitForSelector('#rows .row', { state: 'attached' });
+  await p.selectOption('#deck-select', DECK);
+  await p.waitForTimeout(600);
+  ok('行が 0 件', (await p.$$eval('#rows .row', e => e.length)) === 0,
+    String(await p.$$eval('#rows .row', e => e.length)));
+  const body = await p.$eval('#view-drill', e => e.textContent);
+  ok('「文がありません」と出る', /文がありません/.test(body));
+  ok('足し方の案内が出る', /文を追加/.test(body));
+  ok('0 件でも JS のエラーが無い', errs.length === 0, errs.join(' / '));
+  await ctx.close();
+}
+
 await run(390);
 await run(1180);
+await runEmpty(390);
+await runEmpty(1180);
 await b.close();
 console.log(`\n==== ${pass} PASS / ${bad} FAIL ====`);
 process.exit(bad ? 1 : 0);
