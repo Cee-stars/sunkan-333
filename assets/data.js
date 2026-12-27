@@ -1,6 +1,6 @@
 /* 瞬間英作文 — 内蔵の例文データ
    日本語を見た瞬間に英語を声に出す練習用。①〜⑥は 1 セット 60 文（360 文）。
-   そのあとに構文別のセットを足していく（⑦ GrammarSchool 51 文、⑧ 構文 25 文）。
+   そのあとに構文別のセットを足していく（⑦ GrammarSchool 51 文、⑧ 構文 25 文、⑨ １文瞬間英作文は空）。
    文法パターンごとに、肯定 → 否定 → 疑問、やさしい順に並べてある。
    形式は CONTRACT.md の { ja, en, note } に従う。note は迷いやすい所だけ。 */
 
@@ -555,6 +555,17 @@ window.SUNKAN_DECKS = [
       { ja: '何か他の読む本が欲しい。', en: 'I want some other book to read.', note: 'some other N to V（何か他の〜する N）：book to read＝読む本' },
       { ja: '何か他の履く靴を探している。', en: "I'm looking for some other shoes to wear.", note: 'some other N to V（何か他の〜する N）：shoes は 2 つで 1 組なので always 複数。wear＝身につける' }
     ]
+  },
+
+  /* --- ⑨ １文瞬間英作文（中身は空。＋ で 1 文ずつ足していく入れ物） ---
+     文を持たない収録セットは**ここだけ**。思いついた 1 文をその場で足して
+     いくための場所なので、こちらから中身を決めない。足した文は
+     `sunkan:added` に入り、同期で両方の端末に渡る。 */
+  {
+    id: 'one-sentence',
+    name: '１文瞬間英作文',
+    description: '思いついた 1 文を ＋ で足していく（はじめは空）',
+    items: []
   }
 
 ];
