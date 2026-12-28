@@ -1,6 +1,6 @@
 /* 瞬間英作文 — 内蔵の例文データ
    日本語を見た瞬間に英語を声に出す練習用。①〜⑥は 1 セット 60 文（360 文）。
-   そのあとに構文別のセットを足していく（⑦ GrammarSchool 51 文、⑧ 構文 25 文、⑨ １文瞬間英作文 9 文）。
+   そのあとに構文別のセットを足していく（⑦ GrammarSchool 51 文、⑧ 構文 25 文、⑨ １文瞬間英作文 19 文）。
    文法パターンごとに、肯定 → 否定 → 疑問、やさしい順に並べてある。
    形式は CONTRACT.md の { ja, en, note } に従う。note は迷いやすい所だけ。 */
 
@@ -575,7 +575,17 @@ window.SUNKAN_DECKS = [
       { ja: '昨日の夜はアイスを食べた。', en: 'I ate ice cream last night.', note: 'ice cream はふつう数えない。an ice cream なら「アイス 1 個」' },
       { ja: '日本の麺料理といえば、', en: 'When it comes to Japanese noodles,', note: 'When it comes to 〜＝〜といえば。「日本の」は形容詞の Japanese（Japan は名詞）。noodles だけで麺料理の意味になる' },
       { ja: '蕎麦かな。', en: 'I think of soba first.', note: 'think of 〜＝〜を思い浮かべる。自分の意見は I think（I wonder は「〜かなぁ」と分からない気持ち）' },
-      { ja: 'どう思う？', en: 'What do you think?', note: 'How do you think? とは言わない（how だと「どうやって考える」になる）' }
+      { ja: 'どう思う？', en: 'What do you think?', note: 'How do you think? とは言わない（how だと「どうやって考える」になる）' },
+      { ja: '「君は」今日は出社日"だった"んだね。', en: 'So 「you」 "had" work today.', note: '「出社日だった」は have work の過去形 had work で言える' },
+      { ja: '日本も「子供は」冬休み"だよ"。', en: '「Kids」 "are" on winter break in Japan too.', note: '子供＝休み ではないので on winter break（冬休み中）にする。kids は複数なので are。「〜は…だ」をそのまま is にせず、本当に＝の関係かを確かめる' },
+      { ja: 'でも「私は」高校生のことは"わからない"けど。', en: 'But 「I」 "don\'t know" about high school students.', note: 'about がないと「高校生と知り合いではない」に聞こえる' },
+      { ja: '日本も「私たちは」毎年 12 月に実家に"帰る"し、「親戚も」家に"来る"。', en: 'In Japan, 「we」 "visit" our parents every December, and 「relatives」 "come" to our house too.', note: 'someone だと「誰か知らない人」に聞こえるので relatives（親戚）にする' },
+      { ja: '「子供って」"うるさい"よね、わかる。「子供たちは」"叫んで"、"ドタバタして"、"散らかす"。', en: '「Kids」 "are" so noisy, I know. 「They」 "scream", "run around", and "make" a mess.', note: 'kids は複数なので is ではなく are' },
+      { ja: '「うちの犬も」"怖がってる"。', en: '「My dog」 "is scared of" them too.', note: 'scared of 〜 で「〜が怖い」。because of kids は意味が重なるので要らない' },
+      { ja: '「私は」「オフィスの方が」家より"静かだ"と"思う"。', en: '「I」 "think" 「the office」 "is" quieter than your home.', note: '元の文には「静かだ」にあたる動詞が抜けていた' },
+      { ja: '「私は」休み明けはいつもより"疲れる"けど、「仕事は」"楽しい"。', en: '「I」 "get" more tired than usual after a break, but 「work」 "is" fun.', note: 'than I expected は「思ったより」。「いつもより」は than usual' },
+      { ja: 'でも「私は」まだ休み"なんだ"けど笑', en: 'But 「I」 "\'m" still on vacation, haha.', note: "I'm の 'm が be 動詞。まだ休みの最中なので on vacation" },
+      { ja: '「ゲストは」たぶん暇"なのかもね"。', en: 'Maybe 「your guests」 "are" bored.', note: '抜けていた 1 文。「暇でつまらない」は bored' }
     ]
   }
 
