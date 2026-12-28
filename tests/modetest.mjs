@@ -32,11 +32,46 @@ const EXEC = [process.env.CHROMIUM]
   .filter(x => x && fs.existsSync(x))[0];
 const LAUNCH = EXEC ? { executablePath: EXEC } : {};
 
-const APP = 'http://127.0.0.1:8599/index.html';
+const APP = `http://127.0.0.1:${process.env.PORT || '8599'}/index.html`;
 let pass = 0, fail = 0;
 const ok = (n, c, e = '') => {
   c ? (pass++, console.log('  PASS  ' + n))
     : (fail++, console.log('  FAIL  ' + n + (e ? '  → ' + e : '')));
+};
+
+/* ---- 待ち方 --------------------------------------------------------------
+ * 決め打ちで寝るのをやめ、**ほしい形になるまで**細かく見に行く。
+ * 確かめていることは同じで、そろった時点で先へ進むぶんだけ速い。
+ * ------------------------------------------------------------------------ */
+/** cond() が真になるまで待つ。だめでも止めない（false を返して確かめに任せる） */
+const until = async (cond, ms = 10000, step = 25) => {
+  const end = Date.now() + ms;
+  for (;;) {
+    if (await cond()) return true;
+    if (Date.now() >= end) return false;
+    await new Promise(r => setTimeout(r, step));
+  }
+};
+/** 描き直しが終わるまで（2 こま分）。押したあとの見た目を見る前に */
+const settle = p => p.evaluate(() => new Promise(r =>
+  requestAnimationFrame(() => requestAnimationFrame(r))));
+/** 画面の動き（CSS の移り変わり。--dur は 120ms）が終わるまで。
+ *  ぼけ具合や色を数える前に挟む（決め打ちで寝るより短く、確かに終わっている） */
+const calm = async p => {
+  await settle(p);
+  await p.waitForFunction(() => !document.getAnimations
+    || document.getAnimations().every(a => a.playState !== 'running'),
+    null, { timeout: 5000 }).catch(() => {});
+};
+/** read() の値が ms のあいだ変わらなくなるまで待つ（もう増えないことの確かめ） */
+const quiet = async (read, ms = 600, step = 25) => {
+  let last = await read(), since = Date.now();
+  while (Date.now() - since < ms) {
+    await new Promise(r => setTimeout(r, step));
+    const now = await read();
+    if (now !== last) { last = now; since = Date.now(); }
+  }
+  return last;
 };
 
 const b = await chromium.launch(LAUNCH);
@@ -58,15 +93,25 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   ok('パラフレ帳の画面が無い', await p.locator('#view-para').count() === 0);
   ok('カードの画面が無い', await p.locator('#view-cards').count() === 0);
 
+  /** いま開いているモード（タブを押したあとは、これが変わるまで待てばよい） */
+  const modeNow = () => p.evaluate(() => document.documentElement.getAttribute('data-mode'));
+  /** タブを押して、そのモードになりきるまで待つ */
+  const openTab = async id => {
+    const want = id.replace(/^#?tab-/, '');
+    await p.click('#' + id.replace(/^#/, ''));
+    await until(async () => (await modeNow()) === want, 10000);
+    await calm(p);
+  };
+
   for (const id of ['tab-listen', 'tab-phrase', 'tab-gram', 'tab-drill', 'tab-listen']) {
-    await p.click('#' + id); await p.waitForTimeout(250);
+    await openTab(id);
   }
   ok('モードを行き来してもエラーが出ない', errs.length === 0, errs.join(' / '));
 
   // 開いているモードの画面だけが見えているか（総当たりの数が合っているかの検算）
   for (const [mode, view] of [['drill', '#view-drill'], ['phrase', '#phrase-view'],
                               ['gram', '#gram-view'], ['listen', '#listen-view']]) {
-    await p.click('#tab-' + mode); await p.waitForTimeout(250);
+    await openTab('tab-' + mode);
     const shown = await p.locator(view).isVisible();
     let leak = '';
     for (const o of ['#view-drill', '#phrase-view', '#gram-view', '#listen-view']) {
@@ -81,7 +126,12 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   // ← → でタブを行き来する（端で折り返す）
   await p.click('#tab-drill');
   await p.focus('#tab-drill');
-  for (let i = 0; i < 4; i++) { await p.keyboard.press('ArrowRight'); await p.waitForTimeout(150); }
+  for (let i = 0; i < 4; i++) {
+    const was = await modeNow();
+    await p.keyboard.press('ArrowRight');
+    await until(async () => (await modeNow()) !== was, 10000);
+    await calm(p);
+  }
   const after = await p.evaluate(() => document.documentElement.getAttribute('data-mode'));
   ok('→ を 4 回で一周して drill に戻る', after === 'drill', String(after));
 
@@ -122,22 +172,21 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
      設定（同期・声・書き出し）にたどり着く道が無かった。 */
   for (const [tab, name] of [['#tab-drill', '瞬間英作文'], ['#tab-phrase', '場面'],
                              ['#tab-gram', '文法予測'], ['#tab-listen', 'リスニング']]) {
-    await p.click(tab);
-    await p.waitForTimeout(200);
+    await openTab(tab);
     ok(name + ' で ⚙ が見える', await p.locator('#btn-settings').isVisible());
     ok(name + ' で ☰ が見える', await p.locator('#btn-menu').isVisible());
     await p.click('#btn-settings');
-    await p.waitForTimeout(250);
+    await until(() => p.evaluate(() => !!document.querySelector('dialog[open]')), 10000);
+    await calm(p);
     const open = await p.evaluate(() => {
       const d = document.querySelector('dialog[open]');
       return d ? d.id : '';
     });
     ok(name + ' から設定が開く', open === 'settings-dialog', open);
     await p.keyboard.press('Escape');
-    await p.waitForTimeout(200);
+    await until(() => p.evaluate(() => !document.querySelector('dialog[open]')), 10000);
   }
-  await p.click('#tab-drill');
-  await p.waitForTimeout(200);
+  await openTab('tab-drill');
 
   ok('最後までエラーなし', errs.length === 0, errs.join(' / '));
   await p.screenshot({ path: '/tmp/claude-0/-home-user-sunkan-333/d66a3ed4-89ad-527a-b1fe-8ea58c430df8/scratchpad/mode-' + width + '.png' });

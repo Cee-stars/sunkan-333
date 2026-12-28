@@ -30,6 +30,41 @@ const b = await chromium.launch(LAUNCH);
 let bad = 0, pass = 0;
 const ok = (n, c, e = '') => { c ? (pass++, console.log('  PASS  ' + n)) : (bad++, console.log('  FAIL  ' + n + (e ? '  → ' + e : ''))); };
 
+/* ---- 待ち方 --------------------------------------------------------------
+ * 決め打ちで寝るのをやめ、**ほしい形になるまで**細かく見に行く。
+ * 確かめていることは同じで、そろった時点で先へ進むぶんだけ速い。
+ * ------------------------------------------------------------------------ */
+/** cond() が真になるまで待つ。だめでも止めない（false を返して確かめに任せる） */
+const until = async (cond, ms = 10000, step = 25) => {
+  const end = Date.now() + ms;
+  for (;;) {
+    if (await cond()) return true;
+    if (Date.now() >= end) return false;
+    await new Promise(r => setTimeout(r, step));
+  }
+};
+/** 描き直しが終わるまで（2 こま分）。押したあとの見た目を見る前に */
+const settle = p => p.evaluate(() => new Promise(r =>
+  requestAnimationFrame(() => requestAnimationFrame(r))));
+/** 画面の動き（CSS の移り変わり。--dur は 120ms）が終わるまで。
+ *  ぼけ具合や色を数える前に挟む（決め打ちで寝るより短く、確かに終わっている） */
+const calm = async p => {
+  await settle(p);
+  await p.waitForFunction(() => !document.getAnimations
+    || document.getAnimations().every(a => a.playState !== 'running'),
+    null, { timeout: 5000 }).catch(() => {});
+};
+/** read() の値が ms のあいだ変わらなくなるまで待つ（もう増えないことの確かめ） */
+const quiet = async (read, ms = 600, step = 25) => {
+  let last = await read(), since = Date.now();
+  while (Date.now() - since < ms) {
+    await new Promise(r => setTimeout(r, step));
+    const now = await read();
+    if (now !== last) { last = now; since = Date.now(); }
+  }
+  return last;
+};
+
 /** localStorage の中身（文・プレイリスト・入れた印） */
 const state = p => p.evaluate(() => {
   const items = JSON.parse(localStorage.getItem('sunkan:listen:items') || '[]');
@@ -67,14 +102,16 @@ async function open(w, before) {
   p.on('pageerror', e => errs.push(String(e)));
   if (before) {
     // localStorage に先に書くには、一度どこかを開いておく必要がある
-    await p.goto('http://127.0.0.1:8599/version.json', { waitUntil: 'domcontentloaded' });
+    await p.goto(`http://127.0.0.1:${process.env.PORT || '8599'}/version.json`, { waitUntil: 'domcontentloaded' });
     await p.evaluate(before);
   }
-  await p.goto('http://127.0.0.1:8599/', { waitUntil: 'domcontentloaded' });
+  await p.goto(`http://127.0.0.1:${process.env.PORT || '8599'}/`, { waitUntil: 'domcontentloaded' });
   await p.waitForSelector('.row', { state: 'attached' });
   // 起動のときの既定は瞬間英作文。リスニングの行は、開いたときに作られる
   await p.click('#tab-listen');
-  await p.waitForTimeout(200);
+  await until(() => p.evaluate(() =>
+    document.documentElement.getAttribute('data-mode') === 'listen'));
+  await calm(p);
   return { ctx, p, errs };
 }
 
@@ -124,9 +161,14 @@ async function run(w) {
     const btn = document.querySelector('#listen-rows .row[data-id="' + id + '"] .row-edit');
     if (btn) btn.click();
   }, seed[0].id);
-  await d.p.waitForTimeout(200);
+  await until(() => d.p.$eval('#listen-edit-dialog', e => !!e.open).catch(() => false));
+  await calm(d.p);
   await d.p.evaluate(() => { document.getElementById('btn-listen-delete').click(); });
-  await d.p.waitForTimeout(200);
+  // 消えるまで待つ（消えなければそのまま落ちる）
+  await until(() => d.p.evaluate(id =>
+    JSON.parse(localStorage.getItem('sunkan:listen:items') || '[]')
+      .every(x => x.id !== id), seed[0].id), 5000);
+  await calm(d.p);
   let s3 = await state(d.p);
   ok('画面から消せる', s3.ids.indexOf(seed[0].id) < 0, s3.ids.join(','));
   ok('消したことが同期にも残る',
