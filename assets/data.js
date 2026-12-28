@@ -1,6 +1,6 @@
 /* 瞬間英作文 — 内蔵の例文データ
    日本語を見た瞬間に英語を声に出す練習用。①〜⑥は 1 セット 60 文（360 文）。
-   そのあとに構文別のセットを足していく（⑦ GrammarSchool 51 文、⑧ 構文 25 文、⑨ １文瞬間英作文 3 文）。
+   そのあとに構文別のセットを足していく（⑦ GrammarSchool 51 文、⑧ 構文 25 文、⑨ １文瞬間英作文 9 文）。
    文法パターンごとに、肯定 → 否定 → 疑問、やさしい順に並べてある。
    形式は CONTRACT.md の { ja, en, note } に従う。note は迷いやすい所だけ。 */
 
@@ -569,7 +569,13 @@ window.SUNKAN_DECKS = [
     items: [
       { ja: 'なんでかわからない。', en: "I don't know why.", note: '' },
       { ja: '足が痛い。', en: 'My legs hurt.', note: 'legs は複数なので hurt（hurts にしない）。片足なら My leg hurts.' },
-      { ja: '私はタイヤを持ち上げた。', en: 'I lifted the tire.', note: 'bring up は「話題に出す／育てる」で、持ち上げるの意味にはならない。lift か pick up を使う' }
+      { ja: '私はタイヤを持ち上げた。', en: 'I lifted the tire.', note: 'bring up は「話題に出す／育てる」で、持ち上げるの意味にはならない。lift か pick up を使う' },
+      { ja: '今日はめちゃくちゃお腹が痛かった。', en: 'I had a really bad stomachache today.', note: '「めちゃくちゃ」は really bad を足す。have a stomachache＝お腹が痛い' },
+      { ja: '昨日は夜遅くまで起きていた。', en: 'I stayed up late last night.', note: 'stay up＝寝ないで起きている（get up は起き上がる・起床する）。late は副詞なので for は要らない' },
+      { ja: '昨日の夜はアイスを食べた。', en: 'I ate ice cream last night.', note: 'ice cream はふつう数えない。an ice cream なら「アイス 1 個」' },
+      { ja: '日本の麺料理といえば、', en: 'When it comes to Japanese noodles,', note: 'When it comes to 〜＝〜といえば。「日本の」は形容詞の Japanese（Japan は名詞）。noodles だけで麺料理の意味になる' },
+      { ja: '蕎麦かな。', en: 'I think of soba first.', note: 'think of 〜＝〜を思い浮かべる。自分の意見は I think（I wonder は「〜かなぁ」と分からない気持ち）' },
+      { ja: 'どう思う？', en: 'What do you think?', note: 'How do you think? とは言わない（how だと「どうやって考える」になる）' }
     ]
   }
 
