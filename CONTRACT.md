@@ -41,6 +41,7 @@
 | `tests/gramsynctest.mjs` | 共通 | 文法予測が 2 台で揃うか（規則・例文・予定・記録・段・消す）。`node tests/fake-worker.mjs 8600 &` が要る。**部屋は走らせるたびに別にする** |
 | `tests/modetest.mjs` | 共通 | モードの確かめ（タブ 4 つ・開いた画面だけが見える・← →・畳んだモードを覚えている端末・口の有無・畳んだぶんの預かりが残っているか）。**390px と 1180px の両方**で走る。`node tests/modetest.mjs`。`python3 -m http.server 8599 --bind 127.0.0.1` が要る |
 | `tests/roomswitchtest.mjs` | 共通 | **合言葉（部屋）を取り替えても、先に入っていたものが消えないか。**2 台が別々の置き場を入れていたときの直し方（片方の URL と合言葉を相手と同じに書き換える）を、足した文・場面・リスニングの 3 種類で実際に動かす。消した記録が部屋を移っても効くことも見る。**390px と 1180px の両方**で走る。`node tests/fake-worker.mjs 8600 &` が要る |
+| `tests/run.mjs` | 共通 | **全部をまとめて走らせる役**（既定で同時 4 本。`--jobs N` か `JOBS=N` で変える）。`tests/*.mjs` を自分で見つけるので、テストを足してもここを直さなくていい。置き場（8599 と 8600）が上がっていなければ自分で上げ、**自分で上げたぶんだけ**終わりに落とす。`node tests/run.mjs`／1 本だけなら `node tests/run.mjs grouptest` |
 | `cloudflare/worker.mjs` | 共通 | 同期の置き場（Cloudflare Worker）。**アプリの一式ではない**ので `index.html` からは読まない。管理画面に貼って使う（npm もビルドも要らない）。中身は解釈せず、合言葉ごとに JSON を 1 つ預かって返すだけ |
 
 `app.js` と `phrase.js` と `listen.js` と `inbox.js` は状態も保存先も共有しない。触れ合うのは
