@@ -29,11 +29,46 @@ const EXEC = [process.env.CHROMIUM]
   .filter(x => x && fs.existsSync(x))[0];
 const LAUNCH = EXEC ? { executablePath: EXEC } : {};
 
-const APP = 'http://127.0.0.1:8599/index.html';
+const APP = `http://127.0.0.1:${process.env.PORT || '8599'}/index.html`;
 let pass = 0, fail = 0;
 const ok = (n, c, e = '') => {
   c ? (pass++, console.log('  PASS  ' + n))
     : (fail++, console.log('  FAIL  ' + n + (e ? '  → ' + e : '')));
+};
+
+/* ---- 待ち方 --------------------------------------------------------------
+ * 決め打ちで寝るのをやめ、**ほしい形になるまで**細かく見に行く。
+ * 確かめていることは同じで、そろった時点で先へ進むぶんだけ速い。
+ * ------------------------------------------------------------------------ */
+/** cond() が真になるまで待つ。だめでも止めない（false を返して確かめに任せる） */
+const until = async (cond, ms = 10000, step = 25) => {
+  const end = Date.now() + ms;
+  for (;;) {
+    if (await cond()) return true;
+    if (Date.now() >= end) return false;
+    await new Promise(r => setTimeout(r, step));
+  }
+};
+/** 描き直しが終わるまで（2 こま分）。押したあとの見た目を見る前に */
+const settle = p => p.evaluate(() => new Promise(r =>
+  requestAnimationFrame(() => requestAnimationFrame(r))));
+/** 画面の動き（CSS の移り変わり。--dur は 120ms）が終わるまで。
+ *  ぼけ具合や色を数える前に挟む（決め打ちで寝るより短く、確かに終わっている） */
+const calm = async p => {
+  await settle(p);
+  await p.waitForFunction(() => !document.getAnimations
+    || document.getAnimations().every(a => a.playState !== 'running'),
+    null, { timeout: 5000 }).catch(() => {});
+};
+/** read() の値が ms のあいだ変わらなくなるまで待つ（もう増えないことの確かめ） */
+const quiet = async (read, ms = 600, step = 25) => {
+  let last = await read(), since = Date.now();
+  while (Date.now() - since < ms) {
+    await new Promise(r => setTimeout(r, step));
+    const now = await read();
+    if (now !== last) { last = now; since = Date.now(); }
+  }
+  return last;
 };
 
 /* 2 文ずつの 2 かたまり ＋ 1 文だけのかたまり（見出しを出さないほう）＋ メモなし */
@@ -74,14 +109,28 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   await p.goto(APP, { waitUntil: 'domcontentloaded' });
   await p.waitForSelector('.row');
 
+  /* 画面が変わりきるのを待つ道具。決め打ちで寝るかわりに、
+     **見えている行や見出しの数が動くまで**待つ（絞り込みは 120ms 溜めてから効く）。 */
+  const nRows = () => p.$$eval('#rows .row', els => els.length);
+  const nShown = () => p.$$eval('#rows .row:not([hidden])', els => els.length);
+  const nHeads = () => p.$$eval('#rows .row-group', els => els.length);
+  /** read() の値が動くまで待ってから、描き直しの終わりまで待つ */
+  const changed = async (read, act) => {
+    const was = await read();
+    await act();
+    await until(async () => (await read()) !== was, 15000);
+    await calm(p);
+  };
+
   // 入れる
   await p.click('#btn-drill-import');
-  await p.waitForTimeout(350);
+  await p.waitForSelector('#import-text', { state: 'visible' });
+  await calm(p);
   await p.selectOption('#import-target', '');
   await p.fill('#import-name', 'GrammarSchool');
   await p.fill('#import-text', SRC);
-  await p.click('#btn-import-save');
-  await p.waitForTimeout(900);
+  await changed(nRows, () => p.click('#btn-import-save'));
+  await quiet(nRows, 300);
 
   const heads = () => p.$$eval('#rows .row-group', els => els.map(e => ({
     title: (e.querySelector('.row-group-title').childNodes[0].textContent || '').trim(),
@@ -107,32 +156,27 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   // 見出しは押せない（押しても行が開かない）
   const before = await p.$$eval('#rows .row.is-revealed', e => e.length);
   await p.click('#rows .row-group');
-  await p.waitForTimeout(250);
+  await calm(p);
   ok('見出しを押しても行は開かない',
     (await p.$$eval('#rows .row.is-revealed', e => e.length)) === before);
 
   // 絞り込み（検索）で、残った文のぶんだけになる
-  await p.fill('#search', 'wish');
-  await p.waitForTimeout(500);
+  await changed(nShown, () => p.fill('#search', 'wish'));
   h = await heads();
   ok('検索すると「I wish」だけが残る', h.length === 1 && h[0].title === 'I wish', JSON.stringify(h));
   ok('検索後の件数も合う', h[0] && h[0].count === '2 文', JSON.stringify(h[0]));
 
-  await p.fill('#search', '眠くない');
-  await p.waitForTimeout(500);
+  await changed(nShown, () => p.fill('#search', '眠くない'));
   h = await heads();
   ok('1 文しか残らない絞り込みでは見出しを出さない', h.length === 0, JSON.stringify(h));
 
-  await p.fill('#search', '');
-  await p.waitForTimeout(500);
+  await changed(nShown, () => p.fill('#search', ''));
   ok('検索を消すと見出しが戻る', (await heads()).length === 2);
 
   // シャッフル中は出さない
-  await p.click('#btn-shuffle');
-  await p.waitForTimeout(400);
+  await changed(nHeads, () => p.click('#btn-shuffle'));
   ok('シャッフル中は見出しを出さない', (await heads()).length === 0);
-  await p.click('#btn-shuffle');
-  await p.waitForTimeout(400);
+  await changed(nHeads, () => p.click('#btn-shuffle'));
   ok('元の順に戻すと見出しも戻る', (await heads()).length === 2);
 
   /* 行のメモは、見出しに出したぶん（「〜：」）を省く。
@@ -140,12 +184,10 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   const firstNote = () => p.$eval('#rows .row .note', e => e.textContent.trim());
   ok('見出しがある行のメモは、構文名を省いた残りだけ',
     (await firstNote()) === 'If + 過去完了 → would + 原形', await firstNote());
-  await p.click('#btn-shuffle');
-  await p.waitForTimeout(400);
+  await changed(nHeads, () => p.click('#btn-shuffle'));
   const anyFull = await p.$$eval('#rows .note', els => els.some(e => /^混合仮定法/.test(e.textContent.trim())));
   ok('シャッフル中は元のメモ（構文名つき）に戻る', anyFull);
-  await p.click('#btn-shuffle');
-  await p.waitForTimeout(400);
+  await changed(nHeads, () => p.click('#btn-shuffle'));
   ok('元の順に戻すとまた省かれる',
     (await firstNote()) === 'If + 過去完了 → would + 原形', await firstNote());
 
@@ -153,11 +195,9 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   const stripes = () => p.$$eval('#rows .row:not([hidden])',
     els => els.map(e => e.classList.contains('is-alt') ? 1 : 0).join(''));
   ok('見出しがあっても縞が 1 行おき', (await stripes()) === '010101', await stripes());
-  await p.fill('#search', 'wish');
-  await p.waitForTimeout(500);
+  await changed(nShown, () => p.fill('#search', 'wish'));
   ok('絞り込んでも縞が 1 行おき', (await stripes()) === '01', await stripes());
-  await p.fill('#search', '');
-  await p.waitForTimeout(500);
+  await changed(nShown, () => p.fill('#search', ''));
   ok('検索を消すと縞も戻る', (await stripes()) === '010101', await stripes());
 
   /* 収録セット「GrammarSchool」が入っていて、構文ごとの帯に分かれて出る */
@@ -168,8 +208,8 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   });
   ok('収録セットに GrammarSchool がある', !!gsValue, gsValue);
   if (gsValue) {
-    await p.selectOption('#deck-select', gsValue);
-    await p.waitForTimeout(600);
+    await changed(nRows, () => p.selectOption('#deck-select', gsValue));
+    await quiet(nRows, 300);
     ok('51 文ある', (await p.$$eval('#rows .row', e => e.length)) === 51,
       String(await p.$$eval('#rows .row', e => e.length)));
     const gh = await heads();
@@ -199,8 +239,8 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   });
   ok('収録セットに 構文 がある', !!kbValue, kbValue);
   if (kbValue) {
-    await p.selectOption('#deck-select', kbValue);
-    await p.waitForTimeout(600);
+    await changed(nRows, () => p.selectOption('#deck-select', kbValue));
+    await quiet(nRows, 300);
     ok('25 文ある', (await p.$$eval('#rows .row', e => e.length)) === 25,
       String(await p.$$eval('#rows .row', e => e.length)));
     const kh = await heads();

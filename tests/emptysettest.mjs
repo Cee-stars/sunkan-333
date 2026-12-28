@@ -32,6 +32,41 @@ const b = await chromium.launch(LAUNCH);
 let pass = 0, bad = 0;
 const ok = (n, c, e = '') => { c ? (pass++, console.log('  PASS  ' + n)) : (bad++, console.log('  FAIL  ' + n + (e ? '  → ' + e : ''))); };
 
+/* ---- 待ち方 --------------------------------------------------------------
+ * 決め打ちで寝るのをやめ、**ほしい形になるまで**細かく見に行く。
+ * 確かめていることは同じで、そろった時点で先へ進むぶんだけ速い。
+ * ------------------------------------------------------------------------ */
+/** cond() が真になるまで待つ。だめでも止めない（false を返して確かめに任せる） */
+const until = async (cond, ms = 10000, step = 25) => {
+  const end = Date.now() + ms;
+  for (;;) {
+    if (await cond()) return true;
+    if (Date.now() >= end) return false;
+    await new Promise(r => setTimeout(r, step));
+  }
+};
+/** 描き直しが終わるまで（2 こま分）。押したあとの見た目を見る前に */
+const settle = p => p.evaluate(() => new Promise(r =>
+  requestAnimationFrame(() => requestAnimationFrame(r))));
+/** 画面の動き（CSS の移り変わり。--dur は 120ms）が終わるまで。
+ *  ぼけ具合や色を数える前に挟む（決め打ちで寝るより短く、確かに終わっている） */
+const calm = async p => {
+  await settle(p);
+  await p.waitForFunction(() => !document.getAnimations
+    || document.getAnimations().every(a => a.playState !== 'running'),
+    null, { timeout: 5000 }).catch(() => {});
+};
+/** read() の値が ms のあいだ変わらなくなるまで待つ（もう増えないことの確かめ） */
+const quiet = async (read, ms = 600, step = 25) => {
+  let last = await read(), since = Date.now();
+  while (Date.now() - since < ms) {
+    await new Promise(r => setTimeout(r, step));
+    const now = await read();
+    if (now !== last) { last = now; since = Date.now(); }
+  }
+  return last;
+};
+
 const DECK = 'one-sentence';
 const NAME = '１文瞬間英作文';
 
@@ -41,7 +76,7 @@ async function run(w) {
   const p = await ctx.newPage();
   const errs = [];
   p.on('pageerror', e => errs.push(String(e)));
-  await p.goto('http://127.0.0.1:8599/', { waitUntil: 'domcontentloaded' });
+  await p.goto(`http://127.0.0.1:${process.env.PORT || '8599'}/`, { waitUntil: 'domcontentloaded' });
   await p.waitForSelector('#rows .row', { state: 'attached' });
 
   /* --- 収録セットとして並んでいるか --- */
@@ -55,7 +90,9 @@ async function run(w) {
 
   /* --- 収録の 3 文が出るか。構文の帯は出ない（ここは構文でまとめない） --- */
   await p.selectOption('#deck-select', DECK);
-  await p.waitForTimeout(600);
+  // 並べ直しが終わる（行の数が動かなくなる）まで
+  await calm(p);
+  await quiet(() => p.$$eval('#rows .row', e => e.length), 300);
   const seeded = await p.evaluate(() =>
     (window.SUNKAN_DECKS.filter(d => d.id === 'one-sentence')[0] || { items: [] }).items);
   ok('収録のぶんが出ている',
@@ -69,7 +106,8 @@ async function run(w) {
 
   /* --- ＋ から 1 文足せるか --- */
   await p.click('#btn-add');
-  await p.waitForTimeout(300);
+  await until(() => p.$eval('#add-dialog', e => !!e.open));
+  await calm(p);
   ok('追加ダイアログが開く', await p.$eval('#add-dialog', e => e.open));
   ok('足し先がこのセットになっている',
     (await p.$eval('#add-deck-name', e => e.textContent)).indexOf(NAME) >= 0,
@@ -78,9 +116,12 @@ async function run(w) {
   await p.fill('#add-en', 'This is the sentence I added today.');
   await p.fill('#add-note', 'ためしに足したもの');
   await p.click('#btn-add-save');
-  await p.waitForTimeout(400);
+  // しまわれるまで待つ（入らなければそのまま落ちる）
+  await until(() => p.evaluate(k =>
+    (JSON.parse(localStorage.getItem('sunkan:added') || '{}')[k] || []).length === 1, DECK), 5000);
   await p.click('#btn-add-close').catch(() => {});
-  await p.waitForTimeout(300);
+  await until(() => p.$eval('#add-dialog', e => e.open === false).catch(() => true));
+  await calm(p);
   ok('1 行増える', (await p.$$eval('#rows .row', e => e.length)) === seeded.length + 1,
     String(await p.$$eval('#rows .row', e => e.length)));
 
@@ -93,7 +134,9 @@ async function run(w) {
   await p.reload({ waitUntil: 'domcontentloaded' });
   await p.waitForSelector('#rows .row', { state: 'attached' });
   await p.selectOption('#deck-select', DECK);
-  await p.waitForTimeout(600);
+  // 並べ直しが終わる（行の数が動かなくなる）まで
+  await calm(p);
+  await quiet(() => p.$$eval('#rows .row', e => e.length), 300);
   ok('読み直しても増えたまま',
     (await p.$$eval('#rows .row', e => e.length)) === seeded.length + 1,
     String(await p.$$eval('#rows .row', e => e.length)));
@@ -125,10 +168,12 @@ async function runEmpty(w) {
   const p = await ctx.newPage();
   const errs = [];
   p.on('pageerror', e => errs.push(String(e)));
-  await p.goto('http://127.0.0.1:8599/', { waitUntil: 'domcontentloaded' });
+  await p.goto(`http://127.0.0.1:${process.env.PORT || '8599'}/`, { waitUntil: 'domcontentloaded' });
   await p.waitForSelector('#rows .row', { state: 'attached' });
   await p.selectOption('#deck-select', DECK);
-  await p.waitForTimeout(600);
+  // 並べ直しが終わる（行の数が動かなくなる）まで
+  await calm(p);
+  await quiet(() => p.$$eval('#rows .row', e => e.length), 300);
   ok('行が 0 件', (await p.$$eval('#rows .row', e => e.length)) === 0,
     String(await p.$$eval('#rows .row', e => e.length)));
   const body = await p.$eval('#view-drill', e => e.textContent);

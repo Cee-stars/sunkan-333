@@ -30,6 +30,41 @@ const LAUNCH = EXEC ? { executablePath: EXEC } : {};
 let pass = 0, fail = 0;
 const ok = (n, c, e = '') => { c ? (pass++, console.log('  PASS  ' + n)) : (fail++, console.log('  FAIL  ' + n + (e ? '  → ' + e : ''))); };
 
+/* ---- 待ち方 --------------------------------------------------------------
+ * 決め打ちで寝るのをやめ、**ほしい形になるまで**細かく見に行く。
+ * 確かめていることは同じで、そろった時点で先へ進むぶんだけ速い。
+ * ------------------------------------------------------------------------ */
+/** cond() が真になるまで待つ。だめでも止めない（false を返して確かめに任せる） */
+const until = async (cond, ms = 10000, step = 25) => {
+  const end = Date.now() + ms;
+  for (;;) {
+    if (await cond()) return true;
+    if (Date.now() >= end) return false;
+    await new Promise(r => setTimeout(r, step));
+  }
+};
+/** 描き直しが終わるまで（2 こま分）。押したあとの見た目を見る前に */
+const settle = p => p.evaluate(() => new Promise(r =>
+  requestAnimationFrame(() => requestAnimationFrame(r))));
+/** 画面の動き（CSS の移り変わり。--dur は 120ms）が終わるまで。
+ *  ぼけ具合や色を数える前に挟む（決め打ちで寝るより短く、確かに終わっている） */
+const calm = async p => {
+  await settle(p);
+  await p.waitForFunction(() => !document.getAnimations
+    || document.getAnimations().every(a => a.playState !== 'running'),
+    null, { timeout: 5000 }).catch(() => {});
+};
+/** read() の値が ms のあいだ変わらなくなるまで待つ（もう増えないことの確かめ） */
+const quiet = async (read, ms = 600, step = 25) => {
+  let last = await read(), since = Date.now();
+  while (Date.now() - since < ms) {
+    await new Promise(r => setTimeout(r, step));
+    const now = await read();
+    if (now !== last) { last = now; since = Date.now(); }
+  }
+  return last;
+};
+
 // 試しに使う写真を 1 枚作る
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'scenetest-'));
 const PHOTO = path.join(tmp, 'p.png');
@@ -57,12 +92,15 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   ok('「フレーズ」はどこにも出ない', tabs.indexOf('フレーズ') < 0, tabs.join(' / '));
 
   await page.click('#tab-phrase');
-  await page.waitForTimeout(300);
+  await until(() => page.evaluate(() =>
+    document.documentElement.getAttribute('data-mode') === 'phrase'));
+  await calm(page);
   ok('足すボタンが「場面を足す」', /場面を足す/.test(await page.$eval('#btn-phrase-add', e => e.textContent)));
 
   // --- 欄の順。状況が先（言いたかったことだけだと、何の場面か分からなくなる）---
   await page.click('#btn-phrase-add');
-  await page.waitForTimeout(250);
+  await until(() => page.$eval('#phrase-edit-dialog', e => !!e.open).catch(() => false));
+  await calm(page);
   const order = await page.$$eval('#phrase-edit-dialog .field-input', e => e.map(x => x.id));
   ok('「〜な時に」が一番上の欄', order[0] === 'phrase-scene-input', order.join('/'));
   ok('その次が言いたかったこと', order[1] === 'phrase-ja', order.join('/'));
@@ -74,7 +112,9 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   await page.fill('#phrase-ja', '他にトイレありますか？');
   await page.fill('#phrase-scene-input', 'トイレが空いてなくて人に聞く時');
   await page.click('#btn-phrase-save');
-  await page.waitForTimeout(350);
+  // しまわれるまで待つ（入らなければそのまま落ちる）
+  await until(() => page.evaluate(() =>
+    JSON.parse(localStorage.getItem('sunkan:phrase:items') || '[]').length === 1), 5000);
   const only = await page.evaluate(() => JSON.parse(localStorage.getItem('sunkan:phrase:items') || '[]'));
   ok('セリフだけで保存できる（英語なし）', only.length === 1 && !only[0].en, JSON.stringify(only));
 
@@ -86,13 +126,19 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   await page.fill('#phrase-en2', 'Could I get the check?');
   await page.fill('#phrase-en3', 'Do you know where I can pay?');
   await page.setInputFiles('#phrase-photo-file', PHOTO);
-  await page.waitForTimeout(900);
+  // 写真の読み込みは非同期。「取り込んでいます…」が終わるまで待つ
+  await until(async () => {
+    const t = (await page.$eval('#phrase-photo-status', e => e.textContent)).trim();
+    return !!t && !/取り込んでいます/.test(t);
+  }, 15000);
   ok('写真を取り込める', /取り込みました/.test(await page.$eval('#phrase-photo-status', e => e.textContent)),
     await page.$eval('#phrase-photo-status', e => e.textContent));
   await page.click('#btn-phrase-save');
-  await page.waitForTimeout(350);
+  await until(() => page.evaluate(() =>
+    JSON.parse(localStorage.getItem('sunkan:phrase:items') || '[]').length === 2), 5000);
   await page.click('#btn-phrase-close');
-  await page.waitForTimeout(300);
+  await until(() => page.$eval('#phrase-edit-dialog', e => e.open === false).catch(() => true));
+  await calm(page);
 
   const rows = await page.$$eval('#phrase-rows .row', els => els.map(li => ({
     ja: (li.querySelector('.ja-text') || {}).textContent,
@@ -134,7 +180,7 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   const opts = await page.$$eval('#phrase-rows .row:nth-child(1) .row-level option', e => e.map(x => x.textContent));
   ok('印が「出なかった／詰まった／言えた」', opts.join('/') === 'まだ/出なかった/詰まった/言えた', opts.join('/'));
   await page.selectOption('#phrase-rows .row:nth-child(1) .row-level', '80');
-  await page.waitForTimeout(300);
+  await until(() => page.$eval('#phrase-status', e => /次は .+。/.test(e.textContent)), 5000);
   const flash = await page.$eval('#phrase-status', e => e.textContent.trim());
   ok('知らせも言葉で出す（％を出さない）', /詰まった/.test(flash) && !/%/.test(flash), flash);
   ok('知らせが「次は」を言う', /次は .+。/.test(flash), flash);
@@ -148,24 +194,28 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   ok('写真の無い行に 🖼 を出さない', rows[0].photo === false);
   ok('写真のある行にだけ 🖼 が出る', rows[1].photo === true);
   await page.click('#phrase-rows .row:nth-child(2) .row-photo');
-  await page.waitForTimeout(600);
+  // 写真は端末から読み出して貼るので、貼り終わるまで待つ
+  await until(async () => (await page.$eval('#phrase-photo-big', e => e.getAttribute('src') || '')).length > 0, 15000);
+  await calm(page);
   ok('写真を大きく見られる', await page.$eval('#phrase-photo-dialog', e => e.open));
   ok('写真が貼られている', (await page.$eval('#phrase-photo-big', e => e.getAttribute('src') || '')).length > 0);
   await page.click('#btn-phrase-photo-close');
-  await page.waitForTimeout(300);
+  await until(() => page.$eval('#phrase-photo-dialog', e => e.open === false).catch(() => true));
 
   // --- 長い中身でも、はみ出さない／ボタンの下に潜らない ---
   await page.click('#btn-phrase-add');
-  await page.waitForTimeout(250);
+  await until(() => page.$eval('#phrase-edit-dialog', e => !!e.open).catch(() => false));
+  await calm(page);
   await page.fill('#phrase-ja', 'わざと長い日本語で、表が画面の外へ押し出されないかを見る');
   await page.fill('#phrase-en', 'Excuse me, I was wondering whether there might be another restroom somewhere nearby that I could use right now');
   await page.fill('#phrase-scene-input', 'とても長い「〜な時に」をわざと入れて、表が画面の外へ出ないかを見る時');
   await page.click('#btn-phrase-save');
-  await page.waitForTimeout(300);
+  await until(() => page.evaluate(() =>
+    JSON.parse(localStorage.getItem('sunkan:phrase:items') || '[]').length === 3), 5000);
   await page.click('#btn-phrase-close');
-  await page.waitForTimeout(300);
+  await until(() => page.$eval('#phrase-edit-dialog', e => e.open === false).catch(() => true));
   await page.click('#phrase-toggle-all');   // ぜんぶ開く
-  await page.waitForTimeout(400);
+  await calm(page);
 
   const layout = await page.evaluate(() => {
     const W = document.documentElement.clientWidth;
@@ -190,7 +240,7 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   // 読み直すと場面モードで開くので、瞬間英作文の行は隠れている。
   // `.row` で待つと、その隠れた行を待ってしまう
   await page.waitForSelector('#phrase-rows .row', { timeout: 15000 });
-  await page.waitForTimeout(300);
+  await calm(page);
   const after = await page.$$eval('#phrase-rows .row', els => els.length);
   ok('読み直しても 3 件残る', after === 3, String(after));
 

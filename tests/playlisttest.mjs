@@ -216,6 +216,41 @@ const INIT = () => {
   };
 };
 
+/* ---- 待ち方 --------------------------------------------------------------
+ * 決め打ちで寝るのをやめ、**ほしい形になるまで**細かく見に行く。
+ * 確かめていることは同じで、そろった時点で先へ進むぶんだけ速い。
+ * ------------------------------------------------------------------------ */
+/** cond() が真になるまで待つ。だめでも止めない（false を返して確かめに任せる） */
+const until = async (cond, ms = 10000, step = 25) => {
+  const end = Date.now() + ms;
+  for (;;) {
+    if (await cond()) return true;
+    if (Date.now() >= end) return false;
+    await new Promise(r => setTimeout(r, step));
+  }
+};
+/** 描き直しが終わるまで（2 こま分）。押したあとの見た目を見る前に */
+const settle = p => p.evaluate(() => new Promise(r =>
+  requestAnimationFrame(() => requestAnimationFrame(r))));
+/** 画面の動き（CSS の移り変わり。--dur は 120ms）が終わるまで。
+ *  ぼけ具合や色を数える前に挟む（決め打ちで寝るより短く、確かに終わっている） */
+const calm = async p => {
+  await settle(p);
+  await p.waitForFunction(() => !document.getAnimations
+    || document.getAnimations().every(a => a.playState !== 'running'),
+    null, { timeout: 5000 }).catch(() => {});
+};
+/** read() の値が ms のあいだ変わらなくなるまで待つ（もう増えないことの確かめ） */
+const quiet = async (read, ms = 600, step = 25) => {
+  let last = await read(), since = Date.now();
+  while (Date.now() - since < ms) {
+    await new Promise(r => setTimeout(r, step));
+    const now = await read();
+    if (now !== last) { last = now; since = Date.now(); }
+  }
+  return last;
+};
+
 /* ---------- 中身（ソースの確かめ。1 回だけ） ---------- */
 
 console.log('\n=== 中身 ===');
@@ -283,7 +318,7 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
     for (let k = 0; k < list.length; k++) { if (re.test(list[k])) { i = k; break; } }
     if (i < 0) return null;
     await page.selectOption(sel, { index: i });
-    await page.waitForTimeout(350);
+    await calm(page);
     return list[i];
   };
   const chosenText = sel => page.$eval(sel, e =>
@@ -303,7 +338,7 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   /** 印を付けた 1 つを押す */
   const pressHit = async () => {
     try { await page.click(HIT, { timeout: 2500 }); } catch (e) { return false; }
-    await page.waitForTimeout(250);
+    await calm(page);
     return true;
   };
   /** 字で当てて押す（当たりが無ければ false） */
@@ -315,7 +350,7 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   const clickOne = async (sel, pattern, near) => {
     if (sel && await page.$(sel)) {
       try { await page.click(sel, { timeout: 2500 }); } catch (e) { return false; }
-      await page.waitForTimeout(250);
+      await calm(page);
       return true;
     }
     return press(pattern, near);
@@ -334,7 +369,8 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.row');
   await page.click('#tab-listen');
-  await page.waitForTimeout(400);
+  await page.waitForSelector(ROWS);
+  await calm(page);
 
   ok('リスニングの表がある', !!(await page.$(ROWS)));
   if (!(await page.$('#listen-deck'))) {
@@ -368,21 +404,23 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
     '(プレイリスト.*(管理|直す|作る|分ける)|^プレイリスト$|^♪$)');
   const closeManager = async () => {
     await clickOne('#btn-listen-deck-close', '^(閉じる|とじる|OK)$');
-    await page.waitForTimeout(250);
+    await until(() => page.$eval('#listen-deck-dialog', e => !e.open).catch(() => true));
   };
 
   /** 名前を入れて作る。戻り値は作ったあとに出ている知らせ */
   const makeDeck = async name => {
     promptText = name;
     await openManager();
-    await page.waitForTimeout(250);
+    await until(() => page.$eval('#listen-deck-dialog', e => !!e.open).catch(() => false));
+    await calm(page);
     let field = (await page.$('#listen-new-deck')) ? '#listen-new-deck' : null;
     if (!field && await page.evaluate(() => window.__PT.markField())) field = FIELD;
     if (field) await page.fill(field, name);
     if (!(await clickOne('#btn-listen-new-deck', '^(作る|作成|追加する|追加)$'))) {
       await press('(作る|作成|追加する)');
     }
-    await page.waitForTimeout(450);
+    // 作ったか、作れなかったか（どちらでも知らせが出る）。出るまで待つ
+    await until(async () => (await says('#listen-deck-status')).length > 0, 5000);
     const msg = await says('#listen-deck-status');
     await closeManager();
     return msg;
@@ -425,7 +463,8 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
 
   await selectByText('#listen-deck', new RegExp(esc(P1)));
   await page.click('#btn-listen-add');
-  await page.waitForTimeout(350);
+  await page.waitForSelector('dialog[open]');
+  await calm(page);
   const hasDeckField = await page.evaluate(() => window.__PT.markSelect('dialog[open]', ['未分類']));
   ok('追加ダイアログに「入れ先」がある', hasDeckField);
   if (hasDeckField) {
@@ -447,7 +486,7 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
       '前 ' + before + ' / 後 ' + after);
     await selectByText(SEL, new RegExp(esc(P1)));
   }
-  if (selClose) { await page.click(selClose); await page.waitForTimeout(300); }
+  if (selClose) { await page.click(selClose); await until(() => page.$$eval('dialog[open]', e => e.length === 0)); }
 
   // ---------- 入れ先ごとに足す ----------
   /** 入れ先を選んで 1 文足す。`deckName` が null なら未分類 */
@@ -455,17 +494,20 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
     // 入れ先の欄が無い作りでも通るよう、絞り込みのほうも先に合わせておく
     await selectByText('#listen-deck', deckName ? new RegExp(esc(deckName)) : /未分類/);
     await page.click('#btn-listen-add');
-    await page.waitForTimeout(350);
+    await page.waitForSelector('dialog[open]');
+    await calm(page);
     if (await page.evaluate(() => window.__PT.markSelect('dialog[open]', ['未分類']))) {
       await selectByText(SEL, deckName ? new RegExp(esc(deckName)) : /未分類/);
     }
     await page.fill(selEn, sentence.en);
     if (selJa) await page.fill(selJa, sentence.ja);
     await page.click(selSave);
-    await page.waitForTimeout(400);
+    // しまわれるまで待つ（件数が増える）
+    await until(async () => (await items()).some(it => (it.en || '').indexOf(sentence.en) >= 0), 5000);
+    await calm(page);
     if (selClose) {
       const open = await page.$eval(selClose, e => !!e.getClientRects().length).catch(() => false);
-      if (open) { await page.click(selClose); await page.waitForTimeout(300); }
+      if (open) { await page.click(selClose); await until(() => page.$$eval('dialog[open]', e => e.length === 0)); }
     }
   };
 
@@ -480,7 +522,8 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   // ---------- 取り込みダイアログの「入れ先」 ----------
   if (await page.$('#btn-listen-import')) {
     await page.click('#btn-listen-import');
-    await page.waitForTimeout(400);
+    await page.waitForSelector('#listen-import-dialog[open]');
+    await calm(page);
     const impSel = await page.evaluate(a => window.__PT.markSelect('#listen-import-dialog',
       ['未分類', a.p, '新しいプレイリスト']), { p: P1 });
     ok('取り込みダイアログにも「入れ先」がある', impSel);
@@ -495,7 +538,7 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
     if (!(await clickOne('#btn-listen-import-cancel', '^(キャンセル|閉じる)$'))) {
       await page.keyboard.press('Escape');
     }
-    await page.waitForTimeout(350);
+    await until(() => page.$eval('#listen-import-dialog', e => !e.open).catch(() => true));
   }
 
   // ---------- 選ぶと、その文だけになる ----------
@@ -524,7 +567,8 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   // ---------- 名前を変える ----------
   promptText = P2;
   await openManager();
-  await page.waitForTimeout(250);
+  await until(() => page.$eval('#listen-deck-dialog', e => !!e.open).catch(() => false));
+  await calm(page);
   const spot = await page.evaluate(n => window.__PT.markDeckRow(n), P1);
   if (spot.field) await page.fill(FIELD, P2);
   if (await page.evaluate(() => window.__PT.markRowButton('(変える|変更|名前|改名|✎|✏)'))) {
@@ -532,13 +576,14 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   } else {
     await press('(変える|変更|名前|改名|✎|✏)', P1);
   }
-  await page.waitForTimeout(250);
+  await calm(page);
   if (!spot.field && await page.evaluate(() => window.__PT.markField())) {
     // 名前の欄があとから出る作り（別のダイアログ・prompt）にも付き合う
     await page.fill(FIELD, P2);
     await press('^(変える|変更する|変更|直す|保存する|保存|決定|OK)$');
   }
-  await page.waitForTimeout(450);
+  // 名前が書き換わるまで待つ（変わらないままならここから先の確かめが落ちる）
+  await until(async () => (await decks()).some(d => d && d.name === P2), 5000);
   await closeManager();
 
   dl = await decks();
@@ -552,11 +597,13 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
 
   // ---------- 読み直しても残る（選んだものも覚えている） ----------
   await selectByText('#listen-deck', new RegExp(esc(P2)));
+  // 覚えるのは 400ms 溜めてから。書かれるまで見に行く（書かれなければそのまま落ちる）
+  await until(async () => (await ui()).indexOf(deckId) >= 0, 5000);
   ok('選んだプレイリストを sunkan:listen:ui が覚える', (await ui()).indexOf(deckId) >= 0, await ui());
   await page.reload({ waitUntil: 'domcontentloaded' });
   // 絞り込みで先頭の行が隠れていることがあるので、**見えるか**ではなく**在るか**で待つ
   await page.waitForSelector(ROW, { state: 'attached', timeout: 15000 });
-  await page.waitForTimeout(400);
+  await calm(page);
   dl = await decks();
   ok('読み直してもプレイリストが残る', dl.length === 1 && dl[0].name === P2, JSON.stringify(dl));
   ok('読み直しても選んでいたプレイリストのまま',
@@ -586,13 +633,15 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   // ---------- 消しても中の文は消えない ----------
   await selectByText('#listen-deck', new RegExp(esc(P2)));
   await openManager();
-  await page.waitForTimeout(250);
+  await until(() => page.$eval('#listen-deck-dialog', e => !!e.open).catch(() => false));
+  await calm(page);
   await page.evaluate(n => window.__PT.markDeckRow(n), P2);
   if (await page.evaluate(() => window.__PT.markRowButton('(消す|削除|🗑)'))) await pressHit();
   else await press('(消す|削除|🗑)', P2);
-  await page.waitForTimeout(350);
+  await calm(page);
   await press('^(削除する|消す|はい|OK)$');     // 確かめのダイアログが画面の中にある作りのため
-  await page.waitForTimeout(500);
+  // 消えるまで待つ（消えなければそのまま落ちる）
+  await until(async () => !(await decks()).some(d => d && d.id === deckId), 5000);
   await closeManager();
 
   dl = await decks();
@@ -616,18 +665,21 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   if (await page.$('#btn-listen-import')) {
     const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('sunkan:listen:items') || '[]').length);
     await page.click('#btn-listen-import');
-    await page.waitForTimeout(300);
+    await page.waitForSelector('#listen-import-dialog[open]');
+    await calm(page);
     await page.selectOption('#listen-import-target', '__new__');
     await page.fill('#listen-import-name', '');
     await page.fill('#listen-import-text', 'EN: I see.\nJA: なるほど\n');
     await page.click('#btn-listen-import-save');     // 下読みを待たずに押す
-    await page.waitForTimeout(600);                  // 下読みが出るころまで待つ
+    // 下読みは 150ms 溜めてから出る。**出て落ち着くまで**待つ
+    //（知らせが消されるなら、この間に字が変わる）
+    await quiet(() => page.$eval('#listen-import-preview', e => e.textContent.trim()), 400);
     const msg = await page.$eval('#listen-import-preview', e => e.textContent.trim());
     ok('名前なしで押すと理由が出たままになる', /名前を入れてください/.test(msg), msg);
     ok('名前なしのときは 1 件も入らない',
       (await page.evaluate(() => JSON.parse(localStorage.getItem('sunkan:listen:items') || '[]').length)) === kept);
     await page.click('#btn-listen-import-cancel');
-    await page.waitForTimeout(250);
+    await until(() => page.$eval('#listen-import-dialog', e => !e.open).catch(() => true));
   }
 
   ok('JS のエラーが出ていない', errs.length === 0, errs.join(' / '));

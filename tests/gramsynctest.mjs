@@ -18,7 +18,7 @@
  * **部屋は走らせるたびに別にする**（使い回すと前の回のぶんが残って件数が合わない）。
  */
 const { chromium } = await import('/opt/node-tools/node_modules/playwright/index.mjs');
-const W = 'http://127.0.0.1:8600';
+const W = `http://127.0.0.1:${process.env.WPORT || '8600'}`;
 const ROOM = 'gramsync-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 
 import fs from 'node:fs';
@@ -40,33 +40,71 @@ const ok = (n, c, e = '') => {
   c ? (pass++, console.log('  PASS  ' + n)) : (bad++, console.log('  FAIL  ' + n + (e ? '  → ' + e : '')));
 };
 
+/* ---- 待ち方 --------------------------------------------------------------
+ * 決め打ちで寝るのをやめ、**ほしい形になるまで**細かく見に行く。
+ * 確かめていることは同じで、そろった時点で先へ進むぶんだけ速い。
+ * ------------------------------------------------------------------------ */
+/** cond() が真になるまで待つ。だめでも止めない（false を返して確かめに任せる） */
+const until = async (cond, ms = 10000, step = 25) => {
+  const end = Date.now() + ms;
+  for (;;) {
+    if (await cond()) return true;
+    if (Date.now() >= end) return false;
+    await new Promise(r => setTimeout(r, step));
+  }
+};
+/** 描き直しが終わるまで（2 こま分）。押したあとの見た目を見る前に */
+const settle = p => p.evaluate(() => new Promise(r =>
+  requestAnimationFrame(() => requestAnimationFrame(r))));
+/** 画面の動き（CSS の移り変わり。--dur は 120ms）が終わるまで。
+ *  ぼけ具合や色を数える前に挟む（決め打ちで寝るより短く、確かに終わっている） */
+const calm = async p => {
+  await settle(p);
+  await p.waitForFunction(() => !document.getAnimations
+    || document.getAnimations().every(a => a.playState !== 'running'),
+    null, { timeout: 5000 }).catch(() => {});
+};
+/** read() の値が ms のあいだ変わらなくなるまで待つ（もう増えないことの確かめ） */
+const quiet = async (read, ms = 600, step = 25) => {
+  let last = await read(), since = Date.now();
+  while (Date.now() - since < ms) {
+    await new Promise(r => setTimeout(r, step));
+    const now = await read();
+    if (now !== last) { last = now; since = Date.now(); }
+  }
+  return last;
+};
+
 async function dev(w) {
   const ctx = await b.newContext({ viewport: { width: w, height: 900 }, serviceWorkers: 'block' });
-  const p = await ctx.newPage();
-  const errs = []; p.on('pageerror', e => errs.push(String(e)));
-  await p.goto('http://127.0.0.1:8599/', { waitUntil: 'domcontentloaded' });
-  await p.waitForSelector('.row');
-  await p.evaluate(a => {
+  /* 置き場のつなぎ先は、**読み込みの前に**入れておく。
+     あとから入れて読み直すと、そのぶん 1 回よけいに開くことになる。 */
+  await ctx.addInitScript(a => {
     localStorage.setItem('sunkan:sync:cfUrl', a.w);
     localStorage.setItem('sunkan:sync:cfRoom', a.r);
   }, { w: W, r: ROOM });
-  await p.reload({ waitUntil: 'domcontentloaded' });
+  const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(String(e)));
+  await p.goto(`http://127.0.0.1:${process.env.PORT || '8599'}/`, { waitUntil: 'domcontentloaded' });
   await p.waitForSelector('.row');
   return { ctx, p, errs };
 }
 
 const sync = async d => {
-  await d.p.click('#btn-settings'); await d.p.waitForTimeout(200);
-  await d.p.click('#btn-sync-open'); await d.p.waitForTimeout(300);
+  await d.p.click('#btn-settings');
+  await d.p.waitForSelector('#btn-sync-open', { state: 'visible' });
+  await d.p.click('#btn-sync-open');
+  await d.p.waitForSelector('#sync-dialog[open]');
+  await calm(d.p);
   await d.p.click('#btn-sync-now');
-  for (let i = 0; i < 60; i++) {
+  // 往復を待つ（「同期しています」が引っ込むまで）
+  await until(async () => {
     const t = await d.p.$eval('#sync-status', e => e.textContent.trim());
-    if (t && !/同期しています/.test(t)) break;
-    await d.p.waitForTimeout(150);
-  }
+    return !!t && !/同期しています/.test(t);
+  }, 25000);
   const t = await d.p.$eval('#sync-status', e => e.textContent.trim());
   await d.p.click('#btn-sync-close').catch(() => {});
-  await d.p.waitForTimeout(250);
+  await until(() => d.p.$eval('#sync-dialog', e => !e.open).catch(() => true));
   return t.split('\n')[0];
 };
 

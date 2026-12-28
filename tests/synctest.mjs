@@ -31,6 +31,41 @@ const LAUNCH = EXEC ? { executablePath: EXEC } : {};
 let pass = 0, fail = 0;
 const ok = (n, c, e = '') => { c ? (pass++, console.log('  PASS  ' + n)) : (fail++, console.log('  FAIL  ' + n + (e ? '  → ' + e : ''))); };
 
+/* ---- 待ち方 --------------------------------------------------------------
+ * 決め打ちで寝るのをやめ、**ほしい形になるまで**細かく見に行く。
+ * 確かめていることは同じで、そろった時点で先へ進むぶんだけ速い。
+ * ------------------------------------------------------------------------ */
+/** cond() が真になるまで待つ。だめでも止めない（false を返して確かめに任せる） */
+const until = async (cond, ms = 10000, step = 25) => {
+  const end = Date.now() + ms;
+  for (;;) {
+    if (await cond()) return true;
+    if (Date.now() >= end) return false;
+    await new Promise(r => setTimeout(r, step));
+  }
+};
+/** 描き直しが終わるまで（2 こま分）。押したあとの見た目を見る前に */
+const settle = p => p.evaluate(() => new Promise(r =>
+  requestAnimationFrame(() => requestAnimationFrame(r))));
+/** 画面の動き（CSS の移り変わり。--dur は 120ms）が終わるまで。
+ *  ぼけ具合や色を数える前に挟む（決め打ちで寝るより短く、確かに終わっている） */
+const calm = async p => {
+  await settle(p);
+  await p.waitForFunction(() => !document.getAnimations
+    || document.getAnimations().every(a => a.playState !== 'running'),
+    null, { timeout: 5000 }).catch(() => {});
+};
+/** read() の値が ms のあいだ変わらなくなるまで待つ（もう増えないことの確かめ） */
+const quiet = async (read, ms = 600, step = 25) => {
+  let last = await read(), since = Date.now();
+  while (Date.now() - since < ms) {
+    await new Promise(r => setTimeout(r, step));
+    const now = await read();
+    if (now !== last) { last = now; since = Date.now(); }
+  }
+  return last;
+};
+
 const browser = await chromium.launch(LAUNCH);
 
 /** 1 台ぶんを開く。端末ごとに別の入れ物にする（localStorage を分けるため） */
@@ -46,19 +81,19 @@ async function device(label, width) {
 
 async function openSync(d) {
   await d.page.click('#btn-settings');
-  await d.page.waitForTimeout(250);
+  await d.page.waitForSelector('#btn-sync-open', { state: 'visible' });
   await d.page.click('#btn-sync-open');
-  await d.page.waitForTimeout(300);
+  await d.page.waitForSelector('#sync-dialog[open]');
+  await calm(d.page);
 }
 
 async function syncNow(d) {
   await d.page.click('#btn-sync-now');
-  // 往復を待つ
-  for (let i = 0; i < 40; i++) {
+  // 往復を待つ（「同期しています」が引っ込むまで）
+  await until(async () => {
     const t = await d.page.$eval('#sync-status', e => e.textContent.trim());
-    if (t && !/同期しています/.test(t)) return t;
-    await d.page.waitForTimeout(150);
-  }
+    return !!t && !/同期しています/.test(t);
+  }, 20000);
   return await d.page.$eval('#sync-status', e => e.textContent.trim());
 }
 
@@ -70,12 +105,12 @@ await A.page.evaluate(() => window.SUNKAN_PHRASE.addPhrases([
   { ja: 'ちょっと待って', en: 'Hold on a second.', scene: '電話', note: '' },
   { ja: 'お会計をお願いします', en: 'Could I get the check?', scene: '食事', note: '' }
 ]));
-await A.page.waitForTimeout(200);
+await calm(A.page);
 
 await openSync(A);
 await A.page.fill('#sync-cf-url', WORKER);
 await A.page.click('#btn-sync-cf-make');
-await A.page.waitForTimeout(300);
+await until(async () => (await A.page.inputValue('#sync-cf-room')).length > 0, 5000);
 const room = await A.page.inputValue('#sync-cf-room');
 ok('合言葉ができる', /^[a-z0-9-]{16,64}$/.test(room), room);
 ok('合言葉は紛らわしい文字を使わない', !/[l1o0]/.test(room), room);
@@ -99,7 +134,7 @@ ok('場面も届く', gotB.some(x => x.scene === '食事'), JSON.stringify(gotB.
 await B.page.evaluate(() => window.SUNKAN_PHRASE.addPhrases([
   { ja: 'また連絡します', en: "I'll get back to you.", scene: '仕事', note: '' }
 ]));
-await B.page.waitForTimeout(200);
+await calm(B.page);
 ok('B の 2 回目の同期', /同期しました/.test(await syncNow(B)));
 const msgA2 = await syncNow(A);
 ok('A の 2 回目の同期', /同期しました/.test(msgA2), msgA2);
@@ -113,7 +148,8 @@ await A.page.evaluate(() => window.SUNKAN_PHRASE.addPhrases([
 await B.page.evaluate(() => window.SUNKAN_PHRASE.addPhrases([
   { ja: 'Bだけの文', en: 'Only on B.', scene: '', note: '' }
 ]));
-await A.page.waitForTimeout(200);
+await calm(A.page);
+await calm(B.page);
 await syncNow(A);
 await syncNow(B);
 await syncNow(A);
@@ -137,7 +173,7 @@ ok('合言葉と URL は同期データに入らない', leaked === false);
 // 「いまの状態」はダイアログを開いた瞬間に出る。同期直後は結果の文が出ているので、
 // 一度閉じて開き直してから読む
 await A.page.click('#btn-sync-close');
-await A.page.waitForTimeout(250);
+await until(() => A.page.$eval('#sync-dialog', e => !e.open));
 await openSync(A);
 const whenText = await A.page.evaluate(() => {
   const el = document.getElementById('sync-status');
@@ -162,7 +198,7 @@ await A.page.evaluate(() => {
   localStorage.setItem('sunkan:sync:gistId', 'a'.repeat(32));
 });
 await A.page.click('#btn-sync-close');
-await A.page.waitForTimeout(250);
+await until(() => A.page.$eval('#sync-dialog', e => !e.open));
 await openSync(A);
 const bothText = await A.page.$eval('#sync-status', e => e.textContent);
 ok('両方入れても、使うのは置き場だと分かる', /置き場[\s\S]*この道を使います/.test(bothText), bothText.slice(0, 300));
@@ -171,7 +207,7 @@ ok('使わないほうには「使いません」と書く', /使いません/.t
 // 置き場を外すと、GitHub のほうが「使う道」に変わる
 await A.page.evaluate(() => localStorage.removeItem('sunkan:sync:cfUrl'));
 await A.page.click('#btn-sync-close');
-await A.page.waitForTimeout(250);
+await until(() => A.page.$eval('#sync-dialog', e => !e.open));
 await openSync(A);
 const gistText = await A.page.$eval('#sync-status', e => e.textContent);
 ok('置き場を外すと GitHub が使う道になる',
@@ -185,7 +221,7 @@ await A.page.evaluate(u => {
   localStorage.removeItem('sunkan:sync:gistId');
 }, WORKER);
 await A.page.click('#btn-sync-close');
-await A.page.waitForTimeout(250);
+await until(() => A.page.$eval('#sync-dialog', e => !e.open));
 await openSync(A);
 
 // 同期の知らせにも、どこへ書いたのかを出す
@@ -196,7 +232,8 @@ ok('知らせにも合言葉を丸ごと出さない', whereMsg.indexOf(room) < 
 // --- 置き場を調べる：2 台で見比べられるものが出るか ---
 // 繋がらないときに知りたいのは「向こうに何件あるか」と「合言葉が同じか」。
 await A.page.click('#btn-sync-cf-check');
-await A.page.waitForTimeout(900);
+// 置き場との往復が終わって、調べた結果が出るまで
+await until(() => A.page.$eval('#sync-cf-status', e => /向こう:/.test(e.textContent)), 20000);
 const report = await A.page.$eval('#sync-cf-status', e => e.textContent);
 ok('調べた結果が、置き場の欄のすぐ下に出る', report.length > 0, report.slice(0, 80));
 ok('向こうの件数が出る', /向こう: 場面 5/.test(report), report.slice(0, 200));
@@ -212,15 +249,20 @@ ok('調べた結果にも合言葉を丸ごと出さない', report.indexOf(room
 // 突き合わせはそのままにしてあり（画面だけ無くした）、前の端末に残っている
 // カードが同期の往復で消えないことを、ここが見張っている。
 await A.page.check('#opt-sync-auto');
-await A.page.waitForTimeout(300);
+await until(() => A.page.evaluate(() => localStorage.getItem('sunkan:sync:auto') === '1'), 5000);
+// 入にしたこと自体で走る同期が終わるまで待ってから、書き終えた印を控える
+const lastOf = () => A.page.evaluate(() => localStorage.getItem('sunkan:sync:last') || '');
+await quiet(lastOf, 1500);
+const lastBefore = await lastOf();
 await A.page.evaluate(() => {
   const k = 'sunkan:cards:items';
   const list = JSON.parse(localStorage.getItem(k) || '[]');
   list.push({ id: 'card-watch-test', deck: 'test', en: 'bring up', ja: '話を持ち出す', ex: '', exja: '', note: '' });
   localStorage.setItem(k, JSON.stringify(list));
 });
-// 見張り 3 秒 ＋ 落ち着くまで 2 秒 ＋ 往復
-await A.page.waitForTimeout(9000);
+/* 見張りは 3 秒おき。見つけてから溜めて、それから往復する。
+   **書き終えた印（sunkan:sync:last）が進むまで**待つ（決め打ちの 9 秒より短い）。 */
+await until(async () => (await lastOf()) !== lastBefore, 25000);
 await syncNow(B);
 const cardsB = await B.page.evaluate(() => JSON.parse(localStorage.getItem('sunkan:cards:items') || '[]'));
 ok('カードを直したときも自動で同期する', cardsB.some(x => x.id === 'card-watch-test'),
@@ -229,14 +271,16 @@ ok('カードを直したときも自動で同期する', cardsB.some(x => x.id 
 // --- URL の打ち間違い（https:// を書かない）---
 await A.page.fill('#sync-cf-url', 'sunkan-sync.example.workers.dev');
 await A.page.click('#btn-sync-cf-check');
-await A.page.waitForTimeout(600);
+// 足すのは叩いてすぐ。そのあと、この 1 回ぶんの知らせが落ち着くまで見届ける
+await until(async () => (await A.page.inputValue('#sync-cf-url')) === 'https://sunkan-sync.example.workers.dev', 10000);
+await quiet(() => A.page.$eval('#sync-cf-status', e => e.textContent), 400);
 ok('https:// が抜けていたら足す',
    (await A.page.inputValue('#sync-cf-url')) === 'https://sunkan-sync.example.workers.dev',
    await A.page.inputValue('#sync-cf-url'));
 // 手元で試すときの 127.0.0.1 は http のまま（https は無い）
 await A.page.fill('#sync-cf-url', WORKER + '/');
 await A.page.click('#btn-sync-cf-check');
-await A.page.waitForTimeout(900);
+await until(() => A.page.$eval('#sync-cf-status', e => /つながりました/.test(e.textContent)), 20000);
 ok('127.0.0.1 は http のまま・末尾の / は落とす',
    (await A.page.inputValue('#sync-cf-url')) === WORKER, await A.page.inputValue('#sync-cf-url'));
 ok('戻せばまた繋がる', /つながりました/.test(await A.page.$eval('#sync-cf-status', e => e.textContent)),
@@ -257,7 +301,8 @@ ok('貼り付けるコードが worker.mjs と同じ', shown.trim() === real.tri
 ok('コピーのボタンがある', (await A.page.$('#btn-cf-code')) !== null);
 // 番号が消えていると、どこまでやったか分からなくなる（ul, ol は全体で none にしてある）
 await A.page.click('#cf-howto > summary');
-await A.page.waitForTimeout(250);
+await until(() => A.page.$eval('#cf-howto', e => e.open === true));
+await calm(A.page);
 ok('手順に番号が出る',
    (await A.page.$eval('.dialog-steps', e => getComputedStyle(e).listStyleType)) === 'decimal',
    await A.page.$eval('.dialog-steps', e => getComputedStyle(e).listStyleType));
