@@ -37,6 +37,41 @@ const ok = (name, cond, extra = '') => {
   else { fail++; console.log(`  FAIL  ${name}${extra ? '  → ' + extra : ''}`); }
 };
 
+/* ---- 待ち方 --------------------------------------------------------------
+ * 決め打ちで寝るのをやめ、**ほしい形になるまで**細かく見に行く。
+ * 確かめていることは同じで、そろった時点で先へ進むぶんだけ速い。
+ * ------------------------------------------------------------------------ */
+/** cond() が真になるまで待つ。だめでも止めない（false を返して確かめに任せる） */
+const until = async (cond, ms = 10000, step = 25) => {
+  const end = Date.now() + ms;
+  for (;;) {
+    if (await cond()) return true;
+    if (Date.now() >= end) return false;
+    await new Promise(r => setTimeout(r, step));
+  }
+};
+/** 描き直しが終わるまで（2 こま分）。押したあとの見た目を見る前に */
+const settle = p => p.evaluate(() => new Promise(r =>
+  requestAnimationFrame(() => requestAnimationFrame(r))));
+/** 画面の動き（CSS の移り変わり。--dur は 120ms）が終わるまで。
+ *  ぼけ具合や色を数える前に挟む（決め打ちで寝るより短く、確かに終わっている） */
+const calm = async p => {
+  await settle(p);
+  await p.waitForFunction(() => !document.getAnimations
+    || document.getAnimations().every(a => a.playState !== 'running'),
+    null, { timeout: 5000 }).catch(() => {});
+};
+/** read() の値が ms のあいだ変わらなくなるまで待つ（もう増えないことの確かめ） */
+const quiet = async (read, ms = 600, step = 25) => {
+  let last = await read(), since = Date.now();
+  while (Date.now() - since < ms) {
+    await new Promise(r => setTimeout(r, step));
+    const now = await read();
+    if (now !== last) { last = now; since = Date.now(); }
+  }
+  return last;
+};
+
 const browser = await chromium.launch(LAUNCH);
 
 for (const [label, width, height] of [['iPhone 390', 390, 844], ['Mac 1180', 1180, 800]]) {
@@ -65,7 +100,12 @@ for (const [label, width, height] of [['iPhone 390', 390, 844], ['Mac 1180', 118
   // --- 100% を選ぶと予定が先に延びる ---
   const firstId = await page.$eval('.row', el => el.getAttribute('data-id'));
   await page.selectOption('.row:nth-child(1) .row-level', '100');
-  await page.waitForTimeout(150);
+  // 予定の書き込みは少し溜めてから。入るまで見に行く（入らなければそのまま落ちる）
+  await until(() => page.evaluate(id => {
+    const all = JSON.parse(localStorage.getItem('sunkan:drill:srs') || '{}');
+    return !!(Object.values(all)[0] || {})[id];
+  }, firstId), 5000);
+  await calm(page);
 
   const saved = await page.evaluate(() => {
     try { return JSON.parse(localStorage.getItem('sunkan:drill:srs') || '{}'); }
@@ -91,7 +131,7 @@ for (const [label, width, height] of [['iPhone 390', 390, 844], ['Mac 1180', 118
 
   // --- 絞り込むと、その文だけ表に出ない ---
   await page.selectOption('#level-filter', 'due');
-  await page.waitForTimeout(150);
+  await calm(page);
   const shown = await page.$$eval('.row', els => els.filter(e => !e.hidden).length);
   ok('「今日やるぶん」で絞ると 1 件減る', shown === total - 1, `${shown} / ${total - 1}`);
   const stillThere = await page.evaluate(id => {
@@ -103,14 +143,19 @@ for (const [label, width, height] of [['iPhone 390', 390, 844], ['Mac 1180', 118
 
   // --- 100% から「まだ」へ下げると、今日のうちに戻る ---
   await page.selectOption('#level-filter', 'all');
-  await page.waitForTimeout(100);
+  await calm(page);
   const readSrs = id => page.evaluate(i => {
     const all = JSON.parse(localStorage.getItem('sunkan:drill:srs') || '{}');
     return (Object.values(all)[0] || {})[i] || null;
   }, id);
 
   await page.selectOption('.row:nth-child(1) .row-level', '0');
-  await page.waitForTimeout(150);
+  await until(() => page.evaluate(id => {
+    const all = JSON.parse(localStorage.getItem('sunkan:drill:srs') || '{}');
+    const r = (Object.values(all)[0] || {})[id];
+    return !!r && r.reps === 2;
+  }, firstId), 5000);
+  await calm(page);
   const rec2 = await readSrs(firstId);
   ok('100% から「まだ」へ下げると記録が動く', !!rec2 && rec2.reps === 2,
     rec2 && `reps=${rec2.reps}`);
@@ -128,7 +173,8 @@ for (const [label, width, height] of [['iPhone 390', 390, 844], ['Mac 1180', 118
   const thirdId = await page.$eval('.row:nth-child(3)', el => el.getAttribute('data-id'));
   ok('↻ の前は記録が無い', (await readSrs(thirdId)) === null);
   await page.click('.row:nth-child(3) .row-star');
-  await page.waitForTimeout(150);
+  await until(async () => (await readSrs(thirdId)) !== null, 5000);
+  await calm(page);
   const rec3 = await readSrs(thirdId);
   ok('↻ を付けると記録が入る', !!rec3, JSON.stringify(rec3));
   ok('↻ は「もう一度」として今日のうちに出る',
@@ -138,7 +184,8 @@ for (const [label, width, height] of [['iPhone 390', 390, 844], ['Mac 1180', 118
     (await page.$eval('#status-bar', el => el.textContent.trim())) === flash2);
   // 外すときは採点しない（印を消すだけ）
   await page.click('.row:nth-child(3) .row-star');
-  await page.waitForTimeout(150);
+  // 外しても採点は増えない。増えないことを見るので、描き直し 1 回ぶんは置く
+  await calm(page);
   const rec3b = await readSrs(thirdId);
   ok('↻ を外しても採点は増えない', !!rec3b && rec3b.reps === 1, rec3b && `reps=${rec3b.reps}`);
 
@@ -170,7 +217,7 @@ for (const [label, width, height] of [['iPhone 390', 390, 844], ['Mac 1180', 118
   // ボタンを足すたびに `--tools-space` を測り直さないと、英文が潜って読めなくなる。
   // % と △ を足したとき実際に 125px ぶん隠れたので、ここで止める。
   await page.click('#btn-toggle-all');        // ぜんぶ開く
-  await page.waitForTimeout(350);
+  await calm(page);
   const hidden = await page.evaluate(() => {
     const out = [];
     document.querySelectorAll('.row').forEach((li, i) => {
@@ -190,7 +237,7 @@ for (const [label, width, height] of [['iPhone 390', 390, 844], ['Mac 1180', 118
   });
   ok('英文がボタンの下に隠れていない', hidden.length === 0, '隠れている行: ' + hidden.slice(0, 8).join(','));
   await page.click('#btn-toggle-all');        // 元に戻す
-  await page.waitForTimeout(300);
+  await calm(page);
 
   // --- build 50 を壊していないか（隠したままでも ↻ と % が押せる）---
   const vis = await page.evaluate(() => {

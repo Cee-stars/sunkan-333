@@ -35,11 +35,46 @@ const EXEC = [process.env.CHROMIUM]
   .filter(x => x && fs.existsSync(x))[0];
 const LAUNCH = EXEC ? { executablePath: EXEC } : {};
 
-const APP = 'http://127.0.0.1:8599/index.html';
+const APP = `http://127.0.0.1:${process.env.PORT || '8599'}/index.html`;
 let pass = 0, fail = 0;
 const ok = (n, c, e = '') => {
   c ? (pass++, console.log('  PASS  ' + n))
     : (fail++, console.log('  FAIL  ' + n + (e ? '  → ' + e : '')));
+};
+
+/* ---- 待ち方 --------------------------------------------------------------
+ * 決め打ちで寝るのをやめ、**ほしい形になるまで**細かく見に行く。
+ * 確かめていることは同じで、そろった時点で先へ進むぶんだけ速い。
+ * ------------------------------------------------------------------------ */
+/** cond() が真になるまで待つ。だめでも止めない（false を返して確かめに任せる） */
+const until = async (cond, ms = 10000, step = 25) => {
+  const end = Date.now() + ms;
+  for (;;) {
+    if (await cond()) return true;
+    if (Date.now() >= end) return false;
+    await new Promise(r => setTimeout(r, step));
+  }
+};
+/** 描き直しが終わるまで（2 こま分）。押したあとの見た目を見る前に */
+const settle = p => p.evaluate(() => new Promise(r =>
+  requestAnimationFrame(() => requestAnimationFrame(r))));
+/** 画面の動き（CSS の移り変わり。--dur は 120ms）が終わるまで。
+ *  ぼけ具合や色を数える前に挟む（決め打ちで寝るより短く、確かに終わっている） */
+const calm = async p => {
+  await settle(p);
+  await p.waitForFunction(() => !document.getAnimations
+    || document.getAnimations().every(a => a.playState !== 'running'),
+    null, { timeout: 5000 }).catch(() => {});
+};
+/** read() の値が ms のあいだ変わらなくなるまで待つ（もう増えないことの確かめ） */
+const quiet = async (read, ms = 600, step = 25) => {
+  let last = await read(), since = Date.now();
+  while (Date.now() - since < ms) {
+    await new Promise(r => setTimeout(r, step));
+    const now = await read();
+    if (now !== last) { last = now; since = Date.now(); }
+  }
+  return last;
 };
 
 const b = await chromium.launch(LAUNCH);
@@ -102,11 +137,12 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
      !/[A-Za-z]/.test(gateLabels.join('')), JSON.stringify(gateLabels));
 
   await p.click('#btn-gram-pick-0');
-  await p.waitForTimeout(250);
+  await until(() => p.locator('#gram-answer').isVisible());
+  await calm(p);
   ok('ゲートでも答え合わせが出る', await p.locator('#gram-answer').isVisible());
   ok('答え合わせで日本語訳が出る', (await p.innerText('#gram-ja')).trim().length > 0);
   await p.click('#btn-gram-g3');
-  await p.waitForTimeout(350);
+  await calm(p);
 
   const passed = await p.evaluate(() => {
     const log = JSON.parse(localStorage.getItem('sunkan:gram:log') || '{}');
@@ -118,7 +154,7 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
    * 2. 予測の段：送信するまで続きを開示しない
    * ------------------------------------------------------------- */
   await p.selectOption('#gram-rule-select', 'gr-there');
-  await p.waitForTimeout(350);
+  await calm(p);
   ok('規則を選ぶと、その規則が出る',
      (await p.innerText('#gram-rule-name')).indexOf('There') >= 0,
      await p.innerText('#gram-rule-name'));
@@ -153,7 +189,7 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   // 読み上げは答え合わせの前はしない（音で続きが漏れる）
   if (await p.locator('#btn-gram-speak').isVisible()) {
     await p.click('#btn-gram-speak');
-    await p.waitForTimeout(200);
+    await calm(p);
     ok('答え合わせの前は読み上げない',
        (await p.innerText('#gram-status')).indexOf('答え合わせ') >= 0,
        await p.innerText('#gram-status'));
@@ -166,7 +202,8 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   ok('帯が「0 / n」から始まる', /^0 \/ \d+$/.test(countBefore), countBefore);
 
   await p.click('#btn-gram-pick-1');
-  await p.waitForTimeout(250);
+  await until(() => p.locator('#gram-answer').isVisible());
+  await calm(p);
   ok('答え合わせが出た', await p.locator('#gram-answer').isVisible());
   ok('続きが出た', await p.locator('#gram-sentence .gram-chunk.is-hidden').count() === 0);
   ok('自分の答えと模範が**同時に**出ている（片方が消えていない）',
@@ -183,13 +220,14 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   // 旗は予定（間隔）を動かさない
   const srsBeforeFlag = await p.evaluate(() => localStorage.getItem('sunkan:gram:srs'));
   await p.click('#btn-gram-flag');
-  await p.waitForTimeout(200);
+  await until(async () => (await p.getAttribute('#btn-gram-flag', 'aria-pressed')) === 'true');
+  await calm(p);
   ok('旗が立った', await p.getAttribute('#btn-gram-flag', 'aria-pressed') === 'true');
   ok('旗は予定（間隔）を動かさない',
      await p.evaluate(() => localStorage.getItem('sunkan:gram:srs')) === srsBeforeFlag);
 
   await p.click('#btn-gram-g3');
-  await p.waitForTimeout(350);
+  await calm(p);
 
   const after = await p.evaluate(() => ({
     srs: JSON.parse(localStorage.getItem('sunkan:gram:srs') || '{}'),
@@ -224,11 +262,13 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
    * 3. タイプの段：二択のあとも続きはぼけたまま
    * ------------------------------------------------------------- */
   await p.selectOption('#gram-rule-select', 'gr-3sg');
-  await p.waitForTimeout(350);
+  await until(async () => (await p.innerText('#gram-stage-tag')).indexOf('タイプ') >= 0);
+  await calm(p);
   ok('タイプの規則が出た', (await p.innerText('#gram-stage-tag')).indexOf('タイプ') >= 0,
      await p.innerText('#gram-stage-tag'));
   await p.click('#btn-gram-pick-0');
-  await p.waitForTimeout(250);
+  await until(() => p.locator('#gram-type').isVisible());
+  await calm(p);
   ok('二択のあと、タイプの欄が出る', await p.locator('#gram-type').isVisible());
   ok('**二択のあとも続きはぼけたまま**（タイプする前に答えを見せない）',
      await p.locator('#gram-sentence .gram-chunk.is-hidden').count() >= 1,
@@ -237,14 +277,15 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
 
   await p.fill('#gram-input', 'zzz');
   await p.click('#btn-gram-send');
-  await p.waitForTimeout(250);
+  await until(async () => (await p.locator('#gram-sentence .gram-chunk.is-hidden').count()) === 0);
+  await calm(p);
   ok('送ると続きが出る', await p.locator('#gram-sentence .gram-chunk.is-hidden').count() === 0);
   ok('外したときは自分の答えが残っている',
      (await p.innerText('#gram-mine')).trim() === 'zzz', await p.innerText('#gram-mine'));
   ok('外したことが分かる', await p.evaluate(() =>
     document.getElementById('gram-answer').classList.contains('is-wrong')));
   await p.click('#btn-gram-g1');
-  await p.waitForTimeout(350);
+  await calm(p);
 
   /* ---------------------------------------------------------------
    * 4. 読み直し・はみ出し
@@ -280,26 +321,29 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
    * 5. 規則の一覧と、例文を足す
    * ------------------------------------------------------------- */
   await p.click('#btn-gram-rules');
-  await p.waitForTimeout(250);
+  await until(() => p.locator('#gram-rule-dialog').isVisible());
+  await calm(p);
   ok('問題が無い状態でも規則の一覧は開く', await p.locator('#gram-rule-dialog').isVisible());
   ok('一覧に 5 行ある', await p.locator('#gram-rule-manage-list .deck-manage-row').count() === 5);
   await p.click('#btn-gram-rule-close');
-  await p.waitForTimeout(200);
+  await until(async () => !(await p.locator('#gram-rule-dialog').isVisible()));
 
   await p.click('#btn-gram-add');
-  await p.waitForTimeout(250);
+  await until(() => p.locator('#gram-item-dialog').isVisible());
+  await calm(p);
   ok('例文のダイアログが開く', await p.locator('#gram-item-dialog').isVisible());
   await p.selectOption('#gram-item-rule', 'gr-there');
   await p.fill('#gram-item-en', 'There are four cats here.');
   await p.click('#btn-gram-item-save');
-  await p.waitForTimeout(250);
+  await until(async () => (await p.innerText('#gram-item-status')).trim().length > 0);
   ok('/ の無い英文は弾かれる', (await p.innerText('#gram-item-status')).indexOf('/') >= 0,
      await p.innerText('#gram-item-status'));
   await p.fill('#gram-item-en', 'There are / four cats / here.');
   await p.fill('#gram-item-ja', 'ここに猫が4匹いる。');
   await p.check('#gram-item-a1');
   await p.click('#btn-gram-item-save');
-  await p.waitForTimeout(300);
+  await until(() => p.evaluate(() =>
+    JSON.parse(localStorage.getItem('sunkan:gram:items') || '[]').length === 39));
   ok('足せた', await p.evaluate(() =>
     JSON.parse(localStorage.getItem('sunkan:gram:items') || '[]').length) === 39);
 
@@ -321,10 +365,11 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   });
   await p.reload({ waitUntil: 'domcontentloaded' });
   await p.waitForSelector('#gram-stage', { state: 'visible', timeout: 15000 });
-  await p.waitForTimeout(300);
+  await calm(p);
 
   await p.click('#btn-gram-edit');
-  await p.waitForTimeout(300);
+  // 開かないことを見るので、開くだけの間（描き直し 1 回ぶん）は置く
+  await calm(p);
   ok('★ 送る前に ✎ を押しても、直す画面が開かない',
      (await p.locator('#gram-item-dialog').isVisible()) === false);
   ok('なぜ開かないのかを言う',
@@ -340,17 +385,19 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   // **二択の規則を名指しで開く** — どれが出るかは日によって変わり、
   // タイプの段が出ると押す所が違う
   await p.selectOption('#gram-rule-select', 'gr-there');
-  await p.waitForTimeout(400);
+  await calm(p);
   await p.click('#btn-gram-pick-0');
-  await p.waitForTimeout(350);
+  await until(() => p.locator('#gram-answer').isVisible());
+  await calm(p);
   await p.click('#btn-gram-edit');
-  await p.waitForTimeout(300);
+  await until(() => p.locator('#gram-item-dialog').isVisible());
+  await calm(p);
   ok('答え合わせのあとなら ✎ で直せる', await p.locator('#gram-item-dialog').isVisible(),
      'status=' + (await p.innerText('#gram-status'))
      + ' / grades=' + (await p.locator('#gram-grades').isVisible())
      + ' / view=' + (await p.innerText('#gram-view')).replace(/\s+/g, ' ').slice(0, 60));
   await p.click('#btn-gram-item-cancel');
-  await p.waitForTimeout(250);
+  await until(async () => !(await p.locator('#gram-item-dialog').isVisible()));
 
   /* ===================================================================
    * 旗は「次に出したとき」に下りる（決まりどおりか）
@@ -379,7 +426,7 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   await p.reload({ waitUntil: 'domcontentloaded' });
   await p.waitForSelector('#gram-stage', { state: 'visible', timeout: 15000 });
   await p.selectOption('#gram-rule-select', 'gr-have');
-  await p.waitForTimeout(400);
+  await calm(p);
 
   const shownEn = (await p.innerText('#gram-view')).replace(/\s+/g, ' ');
   const head = target.en.split('/')[0].trim();
@@ -403,9 +450,10 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
    * 「自分の答えは採点を押し終えるまで消さない」の約束を破る。
    * ================================================================= */
   await p.selectOption('#gram-rule-select', 'gr-there');
-  await p.waitForTimeout(400);
+  await calm(p);
   await p.click('#btn-gram-pick-1');
-  await p.waitForTimeout(300);
+  await until(() => p.locator('#gram-answer').isVisible());
+  await calm(p);
   const mineBefore = (await p.innerText('#gram-mine')).trim();
   ok('二択で答えると「あなた」が出ている', mineBefore.length > 0, mineBefore);
 
@@ -416,7 +464,7 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
     localStorage.setItem('sunkan:gram:log', JSON.stringify(log));
     window.SUNKAN_GRAM.reload();     // sync.js の refreshViews が呼ぶのと同じ口
   });
-  await p.waitForTimeout(350);
+  await calm(p);
   const mineAfter = (await p.innerText('#gram-mine')).trim();
   ok('★ 裏で同期が走っても、自分の答えが消えない', mineAfter === mineBefore,
      '前=' + mineBefore + ' / 後=' + mineAfter);

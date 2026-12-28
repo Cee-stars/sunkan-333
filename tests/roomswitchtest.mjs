@@ -70,6 +70,41 @@ const NO_SEED = () => {
   });
 };
 
+/* ---- 待ち方 --------------------------------------------------------------
+ * 決め打ちで寝るのをやめ、**ほしい形になるまで**細かく見に行く。
+ * 確かめていることは同じで、そろった時点で先へ進むぶんだけ速い。
+ * ------------------------------------------------------------------------ */
+/** cond() が真になるまで待つ。だめでも止めない（false を返して確かめに任せる） */
+const until = async (cond, ms = 10000, step = 25) => {
+  const end = Date.now() + ms;
+  for (;;) {
+    if (await cond()) return true;
+    if (Date.now() >= end) return false;
+    await new Promise(r => setTimeout(r, step));
+  }
+};
+/** 描き直しが終わるまで（2 こま分）。押したあとの見た目を見る前に */
+const settle = p => p.evaluate(() => new Promise(r =>
+  requestAnimationFrame(() => requestAnimationFrame(r))));
+/** 画面の動き（CSS の移り変わり。--dur は 120ms）が終わるまで。
+ *  ぼけ具合や色を数える前に挟む（決め打ちで寝るより短く、確かに終わっている） */
+const calm = async p => {
+  await settle(p);
+  await p.waitForFunction(() => !document.getAnimations
+    || document.getAnimations().every(a => a.playState !== 'running'),
+    null, { timeout: 5000 }).catch(() => {});
+};
+/** read() の値が ms のあいだ変わらなくなるまで待つ（もう増えないことの確かめ） */
+const quiet = async (read, ms = 600, step = 25) => {
+  let last = await read(), since = Date.now();
+  while (Date.now() - since < ms) {
+    await new Promise(r => setTimeout(r, step));
+    const now = await read();
+    if (now !== last) { last = now; since = Date.now(); }
+  }
+  return last;
+};
+
 /** 1 台ぶんを開く。端末ごとに別の入れ物にする（localStorage を分けるため） */
 async function device(label, width) {
   const ctx = await browser.newContext({ viewport: { width, height: 844 }, serviceWorkers: 'block' });
@@ -90,21 +125,21 @@ async function device(label, width) {
  */
 async function syncWith(d, url, room) {
   await d.page.click('#btn-settings');
-  await d.page.waitForTimeout(250);
+  await d.page.waitForSelector('#btn-sync-open', { state: 'visible' });
   await d.page.click('#btn-sync-open');
-  await d.page.waitForTimeout(300);
+  await d.page.waitForSelector('#sync-dialog[open]');
+  await calm(d.page);
   if (url !== null) await d.page.fill('#sync-cf-url', url);
   if (room !== null) await d.page.fill('#sync-cf-room', room);
   await d.page.click('#btn-sync-now');
-  // 往復を待つ
-  for (let i = 0; i < 60; i++) {
+  // 往復を待つ（「同期しています」が引っ込むまで）
+  await until(async () => {
     const t = await d.page.$eval('#sync-status', e => e.textContent.trim());
-    if (t && !/同期しています/.test(t)) break;
-    await d.page.waitForTimeout(150);
-  }
+    return !!t && !/同期しています/.test(t);
+  }, 25000);
   const text = await d.page.$eval('#sync-status', e => e.textContent.trim());
   await d.page.click('#btn-sync-close').catch(() => {});
-  await d.page.waitForTimeout(250);
+  await until(() => d.page.$eval('#sync-dialog', e => !e.open).catch(() => true));
   return text;
 }
 
@@ -152,7 +187,7 @@ await A.page.evaluate(() => window.SUNKAN_LISTEN.addItems([
   { en: 'Mac listening one.', ja: 'Mac のリスニング 1', note: '', deck: 'pl-mac' },
   { en: 'Mac listening two.', ja: 'Mac のリスニング 2', note: '', deck: 'pl-mac' }
 ]));
-await A.page.waitForTimeout(200);
+await calm(A.page);
 
 const a0 = await snap(A);
 ok('A に 3 種類とも入った', a0.added.length === 2 && a0.phrase.length === 2 && a0.listen.length === 2,
@@ -186,7 +221,7 @@ await B.page.evaluate(() => window.SUNKAN_LISTEN.addItems([
   { en: 'Phone listening two.', ja: 'iPhone のリスニング 2', note: '', deck: 'pl-ip' },
   { en: 'Phone listening three.', ja: 'iPhone のリスニング 3', note: '', deck: '' }
 ]));
-await B.page.waitForTimeout(200);
+await calm(B.page);
 
 const bBefore = await snap(B);
 ok('B に 3 種類とも入った（3 件ずつ）',
@@ -312,9 +347,10 @@ ok('消したのは 1 件だけ（足した文とリスニングは減らない�
  * ========================================================== */
 
 await B.page.click('#btn-settings');
-await B.page.waitForTimeout(250);
+await B.page.waitForSelector('#btn-sync-open', { state: 'visible' });
 await B.page.click('#btn-sync-open');
-await B.page.waitForTimeout(300);
+await B.page.waitForSelector('#sync-dialog[open]');
+await calm(B.page);
 const stateText = await B.page.$eval('#sync-status', e => e.textContent);
 ok('状態の文に合言葉を丸ごと出さない', stateText.indexOf(ROOM1) < 0, stateText.slice(0, 120));
 ok('間違えていた側の合言葉も残して見せない', stateText.indexOf(ROOM2) < 0, stateText.slice(0, 120));

@@ -39,6 +39,41 @@ const ok = (n, c, e = '') => {
   c ? (pass++, console.log('  PASS  ' + n)) : (fail++, console.log('  FAIL  ' + n + (e ? '  → ' + e : '')));
 };
 
+/* ---- 待ち方 --------------------------------------------------------------
+ * 決め打ちで寝るのをやめ、**ほしい形になるまで**細かく見に行く。
+ * 確かめていることは同じで、そろった時点で先へ進むぶんだけ速い。
+ * ------------------------------------------------------------------------ */
+/** cond() が真になるまで待つ。だめでも止めない（false を返して確かめに任せる） */
+const until = async (cond, ms = 10000, step = 25) => {
+  const end = Date.now() + ms;
+  for (;;) {
+    if (await cond()) return true;
+    if (Date.now() >= end) return false;
+    await new Promise(r => setTimeout(r, step));
+  }
+};
+/** 描き直しが終わるまで（2 こま分）。押したあとの見た目を見る前に */
+const settle = p => p.evaluate(() => new Promise(r =>
+  requestAnimationFrame(() => requestAnimationFrame(r))));
+/** 画面の動き（CSS の移り変わり。--dur は 120ms）が終わるまで。
+ *  ぼけ具合や色を数える前に挟む（決め打ちで寝るより短く、確かに終わっている） */
+const calm = async p => {
+  await settle(p);
+  await p.waitForFunction(() => !document.getAnimations
+    || document.getAnimations().every(a => a.playState !== 'running'),
+    null, { timeout: 5000 }).catch(() => {});
+};
+/** read() の値が ms のあいだ変わらなくなるまで待つ（もう増えないことの確かめ） */
+const quiet = async (read, ms = 600, step = 25) => {
+  let last = await read(), since = Date.now();
+  while (Date.now() - since < ms) {
+    await new Promise(r => setTimeout(r, step));
+    const now = await read();
+    if (now !== last) { last = now; since = Date.now(); }
+  }
+  return last;
+};
+
 /* 3 かたまりの文と、1 かたまりしか無い文 */
 const MANY = { en: "Let's get / a cup of coffee / after this.", ja: '行こう / コーヒーを 1 杯 / このあと' };
 const MANY_CHUNKS = ["Let's get", 'a cup of coffee', 'after this.'];
@@ -102,7 +137,7 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   let made = 0;
   await page.route('**/*', async route => {
     const req = route.request();
-    if (req.method() === 'POST' && req.url().indexOf('8600') >= 0) {
+    if (req.method() === 'POST' && req.url().indexOf(WORKER) === 0) {
       let body = {};
       try { body = JSON.parse(req.postData() || '{}'); } catch (e) { /* 形が違えば数えない */ }
       if (body.op === 'tts') made++;
@@ -114,7 +149,8 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   await page.waitForSelector('.row');
   await page.evaluate(a => window.SUNKAN_LISTEN.addItems([a.many, a.one]), { many: MANY, one: ONE });
   await page.click('#tab-listen');
-  await page.waitForTimeout(400);
+  await page.waitForSelector(ROW1 + ' .row-main');
+  await settle(page);
   await page.evaluate(SPY);
   ok('読み上げの口を横取りできた', await page.evaluate(() => window.__CP.install()));
 
@@ -123,7 +159,7 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   ok('閉じている行の札は hidden',
     await page.$eval(ROW1 + ' .listen-plays', e => e.hidden === true));
 
-  const tap = async () => { await page.click(ROW1 + ' .row-main'); await page.waitForTimeout(250); };
+  const tap = async () => { await page.click(ROW1 + ' .row-main'); await calm(page); };
 
   await tap();
   let plays = await page.evaluate(() => window.__CP.plays('#listen-rows .row:nth-child(1)'));
@@ -147,7 +183,8 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
 
   const blurBefore = await page.evaluate(() => window.__CP.blur('#listen-rows .row:nth-child(1)'));
   await page.click(ROW1 + ' .listen-play[data-i="1"]');
-  await page.waitForTimeout(250);
+  await until(() => page.evaluate(c => window.__CP.last() === c, MANY_CHUNKS[1]));
+  await calm(page);
   ok('2 つめの札で、2 つめのかたまりだけ鳴る',
     await page.evaluate(() => window.__CP.last()) === MANY_CHUNKS[1],
     String(await page.evaluate(() => window.__CP.last())));
@@ -157,26 +194,28 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
     (await page.evaluate(() => window.__CP.plays('#listen-rows .row:nth-child(1)'))).join(',') === '1,2,3');
 
   await page.click(ROW1 + ' .listen-play[data-i="0"]');
-  await page.waitForTimeout(200);
+  await until(() => page.evaluate(c => window.__CP.last() === c, MANY_CHUNKS[0]));
   ok('1 つめの札では 1 つめだけ鳴る',
     await page.evaluate(() => window.__CP.last()) === MANY_CHUNKS[0],
     String(await page.evaluate(() => window.__CP.last())));
 
   /* ---------- 左の 🔈 は、今までどおり「まるごと」 ---------- */
   await page.click(ROW1 + ' .listen-speak');
-  await page.waitForTimeout(250);
+  await until(() => page.evaluate(w => window.__CP.last() === w, MANY_WHOLE));
   ok('左の 🔈 は文をまるごと鳴らす（スラッシュは読ませない）',
     await page.evaluate(() => window.__CP.last()) === MANY_WHOLE,
     String(await page.evaluate(() => window.__CP.last())));
 
   /* ---------- 札はどのかたまりか分かる（触れると下線） ---------- */
   await page.focus(ROW1 + ' .listen-play[data-i="2"]');
-  await page.waitForTimeout(150);
+  await until(() => page.$$eval(ROW1 + ' .listen-chunk', els =>
+    els.filter(e => e.classList.contains('is-cued')).length > 0));
   const cued = await page.$$eval(ROW1 + ' .listen-chunk', els =>
     els.map(e => e.classList.contains('is-cued')));
   ok('札に止まると、そのかたまりに下線が付く', cued.join(',') === 'false,false,true', JSON.stringify(cued));
   await page.evaluate(() => document.activeElement.blur());
-  await page.waitForTimeout(150);
+  await until(() => page.$$eval(ROW1 + ' .listen-chunk', els =>
+    els.filter(e => e.classList.contains('is-cued')).length === 0));
   ok('札から離れると下線が消える',
     (await page.$$eval(ROW1 + ' .listen-chunk', els => els.filter(e => e.classList.contains('is-cued')).length)) === 0);
 
@@ -189,7 +228,7 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
 
   /* ---------- かたまりが 1 つの文には札を出さない ---------- */
   await page.click(ROW2 + ' .row-main');
-  await page.waitForTimeout(250);
+  await calm(page);
   ok('かたまりが 1 つの文には札を作らない（左の 🔈 と同じになるので）',
     await page.$$eval(ROW2 + ' .listen-play', els => els.length) === 0);
 
@@ -247,7 +286,7 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   }, WORKER);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForSelector(ROW1, { timeout: 15000 });
-  await page.waitForTimeout(400);
+  await settle(page);
   await page.evaluate(SPY);
   await page.evaluate(() => window.__CP.install());
   await page.evaluate(() => window.SUNKAN_AUDIO.clear());
@@ -255,12 +294,15 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
 
   // AI を入にすると、まず**まるごと**のぶんを用意する
   await page.click('#btn-listen-ai');
-  await page.waitForTimeout(2500);
+  // 用意が 1 回走り、**そのあと増えなくなる**まで待つ（多く行っていれば増える）
+  await until(() => made >= 1, 20000);
+  await quiet(() => made, 700);
   ok('AI を入にすると、まるごとのぶんを用意する', made === 1, '行った回数 ' + made);
 
   // 行を開くと、**その行のかたまり**のぶんを用意する（3 つ）
   await page.click(ROW1 + ' .row-main');
-  await page.waitForTimeout(5000);
+  await until(() => made >= 4, 20000);
+  await quiet(() => made, 700);
   ok('行を開くと、その行のかたまりのぶんも用意する（1 + 3）', made === 4, '行った回数 ' + made);
 
   const saved = await page.evaluate(() => window.SUNKAN_AUDIO.usage());
@@ -280,7 +322,7 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   ok('出していないかたまりの札は押せない（畳んである）',
     await page.$eval(ROW1 + ' .listen-play[data-i="1"]', e => e.hidden === true));
   await page.click(ROW1 + ' .listen-play[data-i="0"]');
-  await page.waitForTimeout(1200);
+  await quiet(() => made, 700);
   ok('札を押しても、もう作らせない', made === 4, '行った回数 ' + made);
   ok('しまってあるぶんで鳴るので、端末の声は使わない',
     (await page.evaluate(() => window.__CP.said.length)) === 0,
@@ -303,7 +345,7 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
     const req = route.request();
     let body = {};
     try { body = JSON.parse(req.postData() || '{}'); } catch (e) { /* 形が違えば数えない */ }
-    if (req.method() === 'POST' && req.url().indexOf('8600') >= 0 && body.op === 'tts') {
+    if (req.method() === 'POST' && req.url().indexOf(WORKER) === 0 && body.op === 'tts') {
       made++;
       await new Promise(r => setTimeout(r, 1500));   // 本物の置き場の遅さ
     }
@@ -312,22 +354,29 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   await page.unroute('**/*');
   await page.route('**/*', slow);
 
+  const madeAtReload = made;
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForSelector(ROW1, { timeout: 15000 });
   // **開いた直後の「まるごと」の先読みが終わるまで待つ。**
   // 走っている間は、かたまりの用意は譲って帰る作りなので、
   // ここで待たないと数えたいものが走らない
-  await page.waitForTimeout(5000);
+  /* **まるごとの先読みが終わりきるまで**待つ。しまい終わった時点ではまだ
+     `state.prefetching` が立っていて、かたまりの用意は譲って帰ってしまう。
+     終わったことは画面の知らせ（「音を … 用意しました」）で分かる。 */
+  const told = () => page.$eval('#listen-status', e => e.textContent);
+  await until(async () => /文ぶん用意しました/.test(await told()), 25000);
   const madeBefore = made;
   await page.click(ROW1 + ' .row-main');       // 1 かたまり出す＝鳴らす＋用意する
-  await page.waitForTimeout(9000);
+  // かたまりのぶんを用意し終えるまで。二重に作っていれば、ここまでに回数が増える
+  await until(async () => /かたまりぶん用意しました/.test(await told()), 30000);
+  await quiet(() => made, 700);
   ok('同じかたまりの音を 2 回作らせない（3 かたまり＝3 回）',
      made - madeBefore === 3, '行った回数 ' + (made - madeBefore));
 
   await page.unroute('**/*');
   await page.route('**/*', async route => {
     const req = route.request();
-    if (req.method() === 'POST' && req.url().indexOf('8600') >= 0) {
+    if (req.method() === 'POST' && req.url().indexOf(WORKER) === 0) {
       let body = {};
       try { body = JSON.parse(req.postData() || '{}'); } catch (e) { /* 形が違えば数えない */ }
       if (body.op === 'tts') made++;
@@ -348,14 +397,15 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForSelector(ROW1, { timeout: 15000 });
-  await page.waitForTimeout(400);
+  await settle(page);
   await page.evaluate(SPY);
   await page.evaluate(() => window.__CP.install());
   const before = made;
   await page.click(ROW1 + ' .row-main');
-  await page.waitForTimeout(300);
+  await until(() => page.$eval(ROW1 + ' .listen-play[data-i="0"]', e => e.hidden === false));
   await page.click(ROW1 + ' .listen-play[data-i="0"]');
-  await page.waitForTimeout(900);
+  await until(() => page.evaluate(() => window.__CP.said.length > 0));
+  await quiet(() => made, 700);
   ok('置き場が無ければ作りに行かない', made === before, '行った回数 ' + (made - before));
   ok('置き場が無いときは端末の声でそのかたまりを鳴らす',
     await page.evaluate(() => window.__CP.last()) === MANY_CHUNKS[0],

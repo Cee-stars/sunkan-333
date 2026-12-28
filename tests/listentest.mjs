@@ -44,6 +44,41 @@ const ONE = {
   en: "Let's get / a cup of coffee / after this.",
   ja: 'この後 / コーヒーを / 飲もうよ。'
 };
+
+/* ---- 待ち方 --------------------------------------------------------------
+ * 決め打ちで寝るのをやめ、**ほしい形になるまで**細かく見に行く。
+ * 確かめていることは同じで、そろった時点で先へ進むぶんだけ速い。
+ * ------------------------------------------------------------------------ */
+/** cond() が真になるまで待つ。だめでも止めない（false を返して確かめに任せる） */
+const until = async (cond, ms = 10000, step = 25) => {
+  const end = Date.now() + ms;
+  for (;;) {
+    if (await cond()) return true;
+    if (Date.now() >= end) return false;
+    await new Promise(r => setTimeout(r, step));
+  }
+};
+/** 描き直しが終わるまで（2 こま分）。押したあとの見た目を見る前に */
+const settle = p => p.evaluate(() => new Promise(r =>
+  requestAnimationFrame(() => requestAnimationFrame(r))));
+/** 画面の動き（CSS の移り変わり。--dur は 120ms）が終わるまで。
+ *  ぼけ具合や色を数える前に挟む（決め打ちで寝るより短く、確かに終わっている） */
+const calm = async p => {
+  await settle(p);
+  await p.waitForFunction(() => !document.getAnimations
+    || document.getAnimations().every(a => a.playState !== 'running'),
+    null, { timeout: 5000 }).catch(() => {});
+};
+/** read() の値が ms のあいだ変わらなくなるまで待つ（もう増えないことの確かめ） */
+const quiet = async (read, ms = 600, step = 25) => {
+  let last = await read(), since = Date.now();
+  while (Date.now() - since < ms) {
+    await new Promise(r => setTimeout(r, step));
+    const now = await read();
+    if (now !== last) { last = now; since = Date.now(); }
+  }
+  return last;
+};
 const LONG = {
   en: 'I was wondering / whether there might be another place nearby / '
     + 'where we could sit down and talk for a while / before the meeting starts.',
@@ -143,7 +178,9 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
     continue;
   }
   await page.click('#tab-listen');
-  await page.waitForTimeout(300);
+  await until(() => page.evaluate(() =>
+    document.documentElement.getAttribute('data-mode') === 'listen'));
+  await calm(page);
   ok('リスニングの表がある', !!(await page.$(ROWS)));
 
   // 要素の名前は担当しだいなので、在るほうを使う
@@ -157,7 +194,8 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
 
   // ---------- 1 件足す ----------
   await page.click(selAdd);
-  await page.waitForTimeout(250);
+  await page.waitForSelector('dialog[open]');
+  await calm(page);
   const selEn = await pick(['#listen-en-input', '#listen-en'], '英文の欄');
   const selJa = await pick(['#listen-ja-input', '#listen-ja'], '日本語の欄');
   const selSave = await pick(['#btn-listen-save'], '保存のボタン');
@@ -171,21 +209,22 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   if (selJa) await page.fill(selJa, ONE.ja);
   // Enter では保存しない（日本語を変換して確定する Enter で入ってしまうのを止める）
   await page.press(selEn, 'Enter');
-  await page.waitForTimeout(250);
+  // 入らないことを見るので、入るだけの間（描き直し 1 回ぶん）は置く
+  await calm(page);
   ok('Enter では保存されない', (await count()) === 0, String(await count()));
   ok('Enter で書いたものが消えない', (await page.$eval(selEn, e => e.value)) === ONE.en);
 
   await page.click(selSave);
-  await page.waitForTimeout(350);
+  await until(async () => (await count()) === 1, 5000);
   ok('ボタンなら 1 件足せる', (await count()) === 1, String(await count()));
   const saved = await page.evaluate(() =>
     JSON.parse(localStorage.getItem('sunkan:listen:items') || '[]')[0] || {});
   ok('英文はスラッシュ入りのまま保存される', saved.en === ONE.en, JSON.stringify(saved));
-  if (selClose) { await page.click(selClose); await page.waitForTimeout(300); }
+  if (selClose) { await page.click(selClose); await until(() => page.$$eval('dialog[open]', e => e.length === 0)); }
 
   // ほかのモードの隠れた行を拾わないよう、**リスニングの中**で待つ
   await page.waitForSelector(ROW, { timeout: 15000 });
-  await page.waitForTimeout(200);
+  await calm(page);
 
   // ---------- 行の作り（🔈 は左、英文はその右）----------
   const chunks = parts(ONE.en), jas = parts(ONE.ja);
@@ -226,7 +265,7 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
       return { x: r.left + Math.min(6, r.w / 2), y: r.top + r.h / 2 };
     });
     await page.mouse.click(at.x, at.y);
-    await page.waitForTimeout(250);
+    await calm(page);
   };
   const state = async (chunkText, jaText, nextJa) => page.evaluate(a => {
     const row = window.__LT.row();
@@ -280,13 +319,14 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
 
   // ---------- 長い文：はみ出さない・ボタンの下に潜らない ----------
   await page.click(selAdd);
-  await page.waitForTimeout(250);
+  await page.waitForSelector('dialog[open]');
+  await calm(page);
   await page.fill(selEn, LONG.en);
   if (selJa) await page.fill(selJa, LONG.ja);
   await page.click(selSave);
-  await page.waitForTimeout(350);
-  if (selClose) { await page.click(selClose); await page.waitForTimeout(300); }
-  await page.waitForTimeout(200);
+  await until(async () => (await count()) === 2, 5000);
+  if (selClose) { await page.click(selClose); await until(() => page.$$eval('dialog[open]', e => e.length === 0)); }
+  await calm(page);
 
   const layout = await page.evaluate(() => {
     const W = document.documentElement.clientWidth;
@@ -318,7 +358,7 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   // 読み直すとリスニングで開くので、ほかのモードの行は隠れている。
   // `.row` で待つと、その隠れた行を待ってしまう
   await page.waitForSelector(ROW, { timeout: 15000 });
-  await page.waitForTimeout(300);
+  await calm(page);
   const after = await page.$$eval(ROW, els => els.length);
   ok('読み直しても 2 件残る', after === 2, String(after));
   const reBlur = await page.evaluate(() => window.__LT.blurred(window.__LT.row()).length);
