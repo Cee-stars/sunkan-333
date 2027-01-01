@@ -1,6 +1,6 @@
 /* 瞬間英作文 — 内蔵の例文データ
    日本語を見た瞬間に英語を声に出す練習用。①〜⑥は 1 セット 60 文（360 文）。
-   そのあとに構文別のセットを足していく（⑦ GrammarSchool 63 文、⑧ 構文 25 文、⑨ １文瞬間英作文 19 文）。
+   そのあとに構文別のセットを足していく（⑦ GrammarSchool 63 文、⑧ 構文 25 文、⑨ １文瞬間英作文 19 文、⑩ シャンチー 20 文）。
    文法パターンごとに、肯定 → 否定 → 疑問、やさしい順に並べてある。
    形式は CONTRACT.md の { ja, en, note } に従う。note は迷いやすい所だけ。 */
 
@@ -601,6 +601,38 @@ window.SUNKAN_DECKS = [
       { ja: '「私は」休み明けはいつもより"疲れる"けど、「仕事は」"楽しい"。', en: '「I」 "get" more tired than usual after a break, but 「work」 "is" fun.', note: 'than I expected は「思ったより」。「いつもより」は than usual' },
       { ja: 'でも「私は」まだ休み"なんだ"けど笑', en: 'But 「I」 "\'m" still on vacation, haha.', note: "I'm の 'm が be 動詞。まだ休みの最中なので on vacation" },
       { ja: '「ゲストは」たぶん暇"なのかもね"。', en: 'Maybe 「your guests」 "are" bored.', note: '抜けていた 1 文。「暇でつまらない」は bored' }
+    ]
+  },
+
+  /* --- ⑩ シャンチー（映画の話でする質問。疑問文の作り方をひと通り） ---
+     もらった並びのまま。わざと there is / Does / Was there / Did / Can / How many /
+     Why・Where・When が**混ざっている**ので、note に構文名の見出しは付けない
+     （付けると帯が出て、混ぜて練習する意味がなくなる）。 */
+  {
+    id: 'shang-chi',
+    name: 'シャンチー',
+    description: '映画シャンチーの話でする質問 20 文（there is／Does／Did／Can／How many／Why・Where・When が混ざっている）',
+    items: [
+      { ja: 'バスに運転手はいる？', en: 'Is there a driver on the bus?', note: 'there is 〜 で「〜がいる・ある」。バスの中は on the bus（乗り物は on）' },
+      { ja: 'シャンチーは強い？', en: 'Is Shang-Chi strong?', note: '「〜は…だ」なので be 動詞。人が 1 人なので Is' },
+      { ja: '村に湖はある？', en: 'Is there a lake in the village?', note: '村の中なので in the village' },
+      { ja: 'ケイティは歌が好き？', en: 'Does Katy like singing?', note: 'like は一般動詞なので Does で始める。like singing で「歌うのが好き」' },
+      { ja: 'バスに男の人たちはいる？', en: 'Are there any men on the bus?', note: '複数なので Are there。疑問文では some ではなく any。man の複数は men' },
+      { ja: 'シャンチーには妹がいる？', en: 'Does Shang-Chi have a sister?', note: 'have も一般動詞なので Does ＋ have（has にしない）。妹も姉も sister' },
+      { ja: '映画にドラゴンはいた？', en: 'Was there a dragon in the movie?', note: '過去で 1 匹なので Was there' },
+      { ja: 'シャンチーはお父さんと戦った？', en: 'Did Shang-Chi fight his father?', note: '過去の一般動詞は Did ＋ 原形。fought にしない' },
+      { ja: '村にドラゴンは 2 匹いた？', en: 'Were there two dragons in the village?', note: '2 匹なので Were there（複数）。dragons も複数形' },
+      { ja: 'ケイティはバスを運転できる？', en: 'Can Katy drive a bus?', note: 'can のあとは原形 drive（drives にしない）' },
+      { ja: 'シャンチーとケイティは友達？', en: 'Are Shang-Chi and Katy friends?', note: '2 人なので Are。friends も複数形にする' },
+      { ja: 'バスの中で戦いはあった？', en: 'Was there a fight on the bus?', note: 'fight は名詞でも使える（戦い・けんか）' },
+      { ja: 'この映画は好き？', en: 'Do you like this movie?', note: 'you が主語なので Does ではなく Do' },
+      { ja: 'お父さんは怒っていた？', en: 'Was his father angry?', note: '「〜は…だった」なので be 動詞の過去 Was' },
+      { ja: '映画に歌のシーンはあった？', en: 'Was there a singing scene in the movie?', note: 'singing scene で「歌のシーン」。1 つなので a' },
+      { ja: 'リングはいくつある？', en: 'How many rings are there?', note: 'How many のあとは複数形 rings。there are が疑問文で are there の順になる' },
+      { ja: '戦いのシーンはいくつあった？', en: 'How many fight scenes were there?', note: '過去で複数なので were there' },
+      { ja: 'なぜシャンチーが好きなの？', en: 'Why do you like Shang-Chi?', note: 'why のあとも do you ＋ 原形の順' },
+      { ja: 'シャンチーはどこに住んでいるの？', en: 'Where does Shang-Chi live?', note: 'does があるので live は原形（lives にしない）' },
+      { ja: 'その映画をいつ見たの？', en: 'When did you watch the movie?', note: 'did があるので watch は原形（watched にしない）' }
     ]
   }
 
