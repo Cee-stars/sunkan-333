@@ -259,6 +259,23 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
     ok('どの帯も 5 文', kh.every(x => x.count === '5 文'), JSON.stringify(kh.map(x => x.count)));
   }
 
+  /* 収録セット「シャンチー」は、わざと疑問文の形が混ざっているので帯を出さない */
+  const scValue = await p.$$eval('#deck-select option', els => {
+    const hit = els.filter(e => e.textContent.trim() === 'シャンチー').filter(e => e.value !== '')[0];
+    return hit ? hit.value : '';
+  });
+  ok('収録セットに シャンチー がある', !!scValue, scValue);
+  if (scValue) {
+    await changed(nRows, () => p.selectOption('#deck-select', scValue));
+    await quiet(nRows, 300);
+    ok('20 文ある', (await p.$$eval('#rows .row', e => e.length)) === 20,
+      String(await p.$$eval('#rows .row', e => e.length)));
+    const sh = await heads();
+    ok('帯は 1 つも出ない', sh.length === 0, JSON.stringify(sh));
+    const first = await p.$eval('#rows .row', e => e.innerText);
+    ok('1 文めが出ている', /Is there a driver on the bus\?/.test(first), first);
+  }
+
   ok('最後までエラーなし', errs.length === 0, errs.join(' / '));
   await ctx.close();
 }
