@@ -210,25 +210,30 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   if (gsValue) {
     await changed(nRows, () => p.selectOption('#deck-select', gsValue));
     await quiet(nRows, 300);
-    ok('51 文ある', (await p.$$eval('#rows .row', e => e.length)) === 51,
+    ok('63 文ある', (await p.$$eval('#rows .row', e => e.length)) === 63,
       String(await p.$$eval('#rows .row', e => e.length)));
     const gh = await heads();
-    ok('帯は 10 こ', gh.length === 10, JSON.stringify(gh));
+    ok('帯は 13 こ', gh.length === 13, JSON.stringify(gh));
     ok('見出しが構文の名前になっている',
       gh.map(x => x.title).join('|')
         === '混合仮定法|I wish|as if / like|with + O + 分詞|If S should V|If S were to V'
-          + '|関係副詞 where|関係副詞 when|関係副詞 why|関係副詞 how',
+          + '|関係副詞 where|関係副詞 when|関係副詞 why|関係副詞 how'
+          + "|Why can't you 〜?|Why don't you 〜?|Why didn't you 〜?",
       JSON.stringify(gh.map(x => x.title)));
     ok('かっこの中は 付帯状況（4 つめ）', gh[3] && gh[3].sub === '付帯状況', JSON.stringify(gh[3]));
     ok('かっこの中は 万一〜したら（5 つめ）', gh[4] && gh[4].sub === '万一〜したら', JSON.stringify(gh[4]));
     ok('かっこの中は 仮に〜するとしたら（6 つめ）',
       gh[5] && gh[5].sub === '仮に〜するとしたら', JSON.stringify(gh[5]));
     ok('関係副詞のかっこの中',
-      gh.slice(6).map(x => x.sub).join('|') === '〜する場所|〜する時|〜する理由|〜のやり方',
-      JSON.stringify(gh.slice(6).map(x => x.sub)));
-    ok('with の帯だけ 6 文、ほかは 5 文ずつ',
+      gh.slice(6, 10).map(x => x.sub).join('|') === '〜する場所|〜する時|〜する理由|〜のやり方',
+      JSON.stringify(gh.slice(6, 10).map(x => x.sub)));
+    ok('Why 〜? のかっこの中',
+      gh.slice(10).map(x => x.sub).join('|')
+        === 'できない理由をきく|しない理由をきく|しなかった理由をきく',
+      JSON.stringify(gh.slice(10).map(x => x.sub)));
+    ok('with の帯は 6 文、Why 〜? の 3 つは 4 文、ほかは 5 文ずつ',
       gh.map(x => x.count).join('|')
-        === '5 文|5 文|5 文|6 文|5 文|5 文|5 文|5 文|5 文|5 文',
+        === '5 文|5 文|5 文|6 文|5 文|5 文|5 文|5 文|5 文|5 文|4 文|4 文|4 文',
       JSON.stringify(gh.map(x => x.count)));
   }
 

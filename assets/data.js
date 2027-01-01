@@ -1,6 +1,6 @@
 /* 瞬間英作文 — 内蔵の例文データ
    日本語を見た瞬間に英語を声に出す練習用。①〜⑥は 1 セット 60 文（360 文）。
-   そのあとに構文別のセットを足していく（⑦ GrammarSchool 51 文、⑧ 構文 25 文、⑨ １文瞬間英作文 19 文）。
+   そのあとに構文別のセットを足していく（⑦ GrammarSchool 63 文、⑧ 構文 25 文、⑨ １文瞬間英作文 19 文）。
    文法パターンごとに、肯定 → 否定 → 疑問、やさしい順に並べてある。
    形式は CONTRACT.md の { ja, en, note } に従う。note は迷いやすい所だけ。 */
 
@@ -448,13 +448,13 @@ window.SUNKAN_DECKS = [
     ]
   },
 
-  /* --- ⑦ GrammarSchool（仮定法・I wish・as if / like 15）---
+  /* --- ⑦ GrammarSchool（仮定法・I wish・as if / like・with + O + 分詞・If S should / were to・関係副詞・Why can't / don't / didn't you 〜?）---
      メモの先頭「構文名（意味）：」が画面の見出しになる（CONTRACT の「構文の見出し」）。
      同じ構文が続けて 2 文以上あるので、3 つの帯に分かれて出る。 */
   {
     id: 'grammar-school',
     name: 'GrammarSchool',
-    description: '混合仮定法／I wish／as if・like／with + O + 分詞／If S should V／If S were to V／関係副詞（日常で使う 51 文）',
+    description: '混合仮定法／I wish／as if・like／with + O + 分詞／If S should V／If S were to V／関係副詞／Why can\'t・don\'t・didn\'t you 〜?（日常で使う 63 文）',
     items: [
       { ja: 'もっと早く寝ていたら、今こんなに眠くないのに。', en: "If I'd gone to bed earlier, I wouldn't be so sleepy now.", note: '混合仮定法（あの時〜していたら、今〜なのに）：If + 過去完了 → would + 原形。会話でよく使う' },
       { ja: 'あんなにお菓子を食べていなかったら、今夕飯でお腹が空いているのに。', en: "If I hadn't eaten so many snacks, I'd be hungry for dinner now.", note: '混合仮定法（あの時〜していたら、今〜なのに）：前半は過去の話、後半は今の話' },
@@ -515,7 +515,22 @@ window.SUNKAN_DECKS = [
       { ja: 'これが私のシャドーイングのやり方です。', en: 'This is how I shadow.', note: '関係副詞 how（〜のやり方）：shadow は動詞でも使える' },
       { ja: '私は彼女の話し方が好きだ。', en: 'I like the way she talks.', note: '関係副詞 how（〜のやり方）：the way + 文＝〜のしかた。how を足さない' },
       { ja: 'これをどうやって作ったか教えてくれる？', en: 'Can you tell me how you made this?', note: '関係副詞 how（〜のやり方）：tell me how + 文＝どうやって〜したか教えて' },
-      { ja: 'そうやってパキスタンの友達と出会ったんだ。', en: "That's how I met my friend from Pakistan.", note: "関係副詞 how（〜のやり方）：That's how 〜＝そうやって〜した。会話でよく使う" }
+      { ja: 'そうやってパキスタンの友達と出会ったんだ。', en: "That's how I met my friend from Pakistan.", note: "関係副詞 how（〜のやり方）：That's how 〜＝そうやって〜した。会話でよく使う" },
+
+      { ja: 'なんで運転できないの？', en: "Why can't you drive?", note: "Why can't you 〜?（できない理由をきく）：can't なので「できない」。免許や事情で無理、という意味になる" },
+      { ja: 'なんで肉を食べられないの？', en: "Why can't you eat meat?", note: "Why can't you 〜?（できない理由をきく）：アレルギーや体質で食べられない、というとき" },
+      { ja: 'なんでコーヒーを飲めないの？', en: "Why can't you drink coffee?", note: "Why can't you 〜?（できない理由をきく）：can't のあとは原形。drinks にしない" },
+      { ja: 'なんでテレビを見られないの？', en: "Why can't you watch TV?", note: "Why can't you 〜?（できない理由をきく）：TV に the は付けない。see ではなく watch" },
+
+      { ja: 'なんで肉を食べないの？', en: "Why don't you eat meat?", note: "Why don't you 〜?（しない理由をきく）：できないのではなく「しない」。主義や好みをきくとき。Why don't you 〜? は「〜したら？」の誘いにもなる" },
+      { ja: 'なんでテレビを見ないの？', en: "Why don't you watch TV?", note: "Why don't you 〜?（しない理由をきく）：ふだんの習慣の話なので現在形" },
+      { ja: 'なんで運転しないの？', en: "Why don't you drive?", note: "Why don't you 〜?（しない理由をきく）：できない（can't）と、しない（don't）を分けて使う" },
+      { ja: 'なんでコーヒーを飲まないの？', en: "Why don't you drink coffee?", note: "Why don't you 〜?（しない理由をきく）：don't のあとは原形" },
+
+      { ja: 'なんで昨日コーヒーを飲まなかったの？', en: "Why didn't you drink coffee yesterday?", note: "Why didn't you 〜?（しなかった理由をきく）：didn't のあとは原形。drank にしない" },
+      { ja: 'なんで昨日運転しなかったの？', en: "Why didn't you drive yesterday?", note: "Why didn't you 〜?（しなかった理由をきく）：yesterday は文の終わりに置く" },
+      { ja: 'なんで昨日テレビを見なかったの？', en: "Why didn't you watch TV yesterday?", note: "Why didn't you 〜?（しなかった理由をきく）：過去の 1 回の話なので didn't" },
+      { ja: 'なんで昨日肉を食べなかったの？', en: "Why didn't you eat meat yesterday?", note: "Why didn't you 〜?（しなかった理由をきく）：ate ではなく eat（didn't が過去を表す）" },
     ]
   },
 
