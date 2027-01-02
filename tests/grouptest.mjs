@@ -268,7 +268,7 @@ for (const [label, width] of [['iPhone 390', 390], ['Mac 1180', 1180]]) {
   if (scValue) {
     await changed(nRows, () => p.selectOption('#deck-select', scValue));
     await quiet(nRows, 300);
-    ok('20 文ある', (await p.$$eval('#rows .row', e => e.length)) === 20,
+    ok('30 文ある', (await p.$$eval('#rows .row', e => e.length)) === 30,
       String(await p.$$eval('#rows .row', e => e.length)));
     const sh = await heads();
     ok('帯は 1 つも出ない', sh.length === 0, JSON.stringify(sh));
