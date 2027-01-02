@@ -1,6 +1,6 @@
 /* 瞬間英作文 — 内蔵の例文データ
    日本語を見た瞬間に英語を声に出す練習用。①〜⑥は 1 セット 60 文（360 文）。
-   そのあとに構文別のセットを足していく（⑦ GrammarSchool 63 文、⑧ 構文 25 文、⑨ １文瞬間英作文 19 文、⑩ シャンチー 20 文）。
+   そのあとに構文別のセットを足していく（⑦ GrammarSchool 63 文、⑧ 構文 25 文、⑨ １文瞬間英作文 19 文、⑩ シャンチー 30 文）。
    文法パターンごとに、肯定 → 否定 → 疑問、やさしい順に並べてある。
    形式は CONTRACT.md の { ja, en, note } に従う。note は迷いやすい所だけ。 */
 
@@ -611,7 +611,7 @@ window.SUNKAN_DECKS = [
   {
     id: 'shang-chi',
     name: 'シャンチー',
-    description: '映画シャンチーの話でする質問 20 文（there is／Does／Did／Can／How many／Why・Where・When が混ざっている）',
+    description: '映画シャンチーの話でする質問 30 文（there is／Does／Did／Can／How many／Why・Where・When／look like + 文）',
     items: [
       { ja: 'バスに運転手はいる？', en: 'Is there a driver on the bus?', note: 'there is 〜 で「〜がいる・ある」。バスの中は on the bus（乗り物は on）' },
       { ja: 'シャンチーは強い？', en: 'Is Shang-Chi strong?', note: '「〜は…だ」なので be 動詞。人が 1 人なので Is' },
@@ -632,7 +632,18 @@ window.SUNKAN_DECKS = [
       { ja: '戦いのシーンはいくつあった？', en: 'How many fight scenes were there?', note: '過去で複数なので were there' },
       { ja: 'なぜシャンチーが好きなの？', en: 'Why do you like Shang-Chi?', note: 'why のあとも do you ＋ 原形の順' },
       { ja: 'シャンチーはどこに住んでいるの？', en: 'Where does Shang-Chi live?', note: 'does があるので live は原形（lives にしない）' },
-      { ja: 'その映画をいつ見たの？', en: 'When did you watch the movie?', note: 'did があるので watch は原形（watched にしない）' }
+      { ja: 'その映画をいつ見たの？', en: 'When did you watch the movie?', note: 'did があるので watch は原形（watched にしない）' },
+
+      { ja: 'シャンチーって、駐車係をしてるように見える？', en: 'Does Shang-Chi look like he works as a valet?', note: 'look like のあとは文がそのまま来る（he works）。valet＝駐車係、work as 〜＝〜として働く' },
+      { ja: 'バスで怖がってるように見えた？', en: 'Did he look like he was scared on the bus?', note: '過去の話なので Did ＋ look（原形）。中の文も was にそろえる' },
+      { ja: 'お父さんと戦いたがってるように見える？', en: 'Does he look like he wants to fight his father?', note: 'want to ＋ 原形で「〜したがっている」。中の主語が he なので wants' },
+      { ja: 'ケイティって、バスを運転できるように見える？', en: 'Does Katy look like she can drive a bus?', note: '中の文の主語は she。can のあとは原形 drive' },
+      { ja: 'ケイティは彼の秘密を知ってるように見えた？', en: 'Did Katy look like she knew his secret?', note: '過去なので中の文も knew。know は状態を表すので knowing にしない' },
+      { ja: 'シャーリンはお兄さんに会えて嬉しそうに見えた？', en: 'Did Xialing look like she was happy to see her brother?', note: 'happy to ＋ 原形で「〜できて嬉しい」。兄も弟も brother' },
+      { ja: 'ウェンウーって、1000 歳に見える？', en: "Does Wenwu look like he's 1,000 years old?", note: "年齢は 〜 years old。he's は he is。1,000 のコンマは 3 桁区切り" },
+      { ja: 'ウェンウーは、まだ奥さんを愛してるように見えた？', en: 'Did Wenwu look like he still loved his wife?', note: 'still は動詞の前に置く。過去の話なので loved' },
+      { ja: 'モーリスって、顔があるように見える？', en: 'Does Morris look like he has a face?', note: '中の文の主語が he なので has（have にしない）' },
+      { ja: 'テン・リングスって、重そうに見える？', en: "Do the Ten Rings look like they're heavy?", note: "主語が複数なので Does ではなく Do。中の文も they're（they are）にする" }
     ]
   }
 
